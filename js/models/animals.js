@@ -10,7 +10,7 @@ function furMat(kind) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vO;
 vec3 hh(vec3 p){return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453);}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (kind === 'zebra'
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (kind === 'gnu' ? 'float gs=smoothstep(.1,.9,sin(vO.x*20.)); diffuseColor.rgb*=mix(vec3(.3,.24,.22),vec3(.2,.17,.17),gs*smoothstep(1.,1.4,vO.y));' : kind === 'zebra'
         ? `float w=sin(vO.y*5.+vO.z*3.)*.35+sin(vO.x*3.)*.4; float legs=smoothstep(.95,.7,vO.y); float st=sin((mix(vO.x*24.+vO.y*3.,vO.y*34.,legs)+w*2.)); diffuseColor.rgb*=mix(vec3(.05,.05,.06),vec3(1.),smoothstep(-.12,.12,st));`
         : `vec3 gp=vO*2.3,ip=floor(gp),fp=fract(gp); float d1=9.,d2=9.; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){vec3 g=vec3(float(i),float(j),float(k));vec3 r=g+hh(ip+g)-fp;float d=dot(r,r);if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;} float e=sqrt(d2)-sqrt(d1); diffuseColor.rgb*=mix(vec3(1.),vec3(.62,.33,.16),smoothstep(.05,.14,e)*smoothstep(.55,1.3,vO.y));`));
   };
@@ -43,7 +43,7 @@ function lib() {
   // Erdmännchen am Streckenrand
   const B = '#c89a62';
   const meer = mesh([ball(0, .3, 0, [.15, .28, .14], B), ball(0, .68, .0, [.13, .12, .12], B), cap([.08, .67, 0], [.2, .64, 0], .06, .035, '#7d5a3a'), ball(.24, .645, 0, .03, K), ball(.1, .71, .075, [.045, .04, .035], K), ball(.1, .71, -.075, [.045, .04, .035], K), cap([.08, .45, .1], [.17, .3, .08], .04, .035, B), cap([.08, .45, -.1], [.17, .3, -.08], .04, .035, B), cap([0, .1, .09], [.12, .03, .1], .06, .05, B), cap([0, .1, -.09], [.12, .03, -.1], .06, .05, B), cap([-.1, .08, 0], [-.45, .04, .05], .045, .02, '#7d5a3a')], { blend: .06, cell: .048 });
-  C = { eBody, eLeg, ear, tusk, zBody, zLeg, gBody, gLeg, meer, plain: furMat(), zebra: furMat('zebra'), giraffe: furMat('giraffe'),
+  C = { eBody, eLeg, ear, tusk, zBody, zLeg, gBody, gLeg, meer, plain: furMat(), zebra: furMat('zebra'), gnu: furMat('gnu'), giraffe: furMat('giraffe'),
     eyeG: new THREE.SphereGeometry(1, 10, 8), eyeM: new THREE.MeshStandardMaterial({ color: '#181010', roughness: .1 }) };
   return C;
 }
@@ -65,8 +65,9 @@ export function elephant(scale = 1) {
   eye(r.g, 2.95, 3.95, .6, .085); r.g.scale.setScalar(scale);
   return { g: r.root, update(t, moving) { const w = moving ? 1 : 0; r.L.forEach((m, i) => { m.rotation.z = Math.sin(t * 2.6 + (i === 0 || i === 3 ? 0 : 3.1)) * .1 * w; }); for (const { p, s } of ears) p.rotation.y = s * (.45 + Math.sin(t * 2.1) * .3); r.g.position.y = Math.abs(Math.sin(t * 2.6)) * .04 * w; } };
 }
-export function zebra() {
-  const l = lib(), r = rig(l.zBody, l.zLeg, l.zebra, [[-.68, 1.1, .17], [-.68, 1.1, -.17], [.42, 1.1, .16], [.42, 1.1, -.16]]); eye(r.g, 1.12, 1.97, .125, .035);
+export const gnu = () => { const l = lib(), z = zebra(l.gnu), H = new THREE.MeshLambertMaterial({ color: '#2a2422' }); for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.2, .035, 6, 10, 2.6), H); h.position.set(1, 2.2, s * .2); h.rotation.set(0, Math.PI / 2, s * .3); z.g.children[0].add(h); } return z; };
+export function zebra(mat) {
+  const l = lib(), r = rig(l.zBody, l.zLeg, mat || l.zebra, [[-.68, 1.1, .17], [-.68, 1.1, -.17], [.42, 1.1, .16], [.42, 1.1, -.16]]); eye(r.g, 1.12, 1.97, .125, .035);
   return { g: r.root, update(t, moving) { const w = moving ? 1 : 0; r.L.forEach((m, i) => { m.rotation.z = Math.sin(t * 11 + [0, .6, 3.1, 3.7][i]) * .6 * w; }); r.g.position.y = Math.abs(Math.sin(t * 11)) * .13 * w; r.g.rotation.z = Math.sin(t * 11 + 1) * .05 * w; } };
 }
 export function giraffe() {

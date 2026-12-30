@@ -45,7 +45,7 @@ export default {
     { t: 'giraffe', s: 1312, x: 7.6, dir: -1 }, { t: 'log', s: 1338, x: 0, w: 10.6 },
     // 8 – große Schlucht, Schlussabfahrt
     { t: 'rock', s: 1426, x: -3.2 }, { t: 'mound', s: 1446, x: 2.8 }, { t: 'weed', s: 1466, x: -9, v: 7 }, { t: 'rock', s: 1478, x: 4.6 }, { t: 'rock', s: 1479, x: -4.6 },
-    { t: 'zebra', s: 1530, x: -9, v: 4.4 }, { t: 'mound', s: 1552, x: -3 }, { t: 'rock', s: 1572, x: 1.6, r: 1.3 }, { t: 'giraffe', s: 1602, x: -7.6, dir: 1 }, { t: 'log', s: 1634, x: 0, w: 10.6 },
+    { t: 'zebra', s: 1530, x: -9, v: 4.4, aim: -2.6 }, { t: 'mound', s: 1552, x: -3 }, { t: 'rock', s: 1572, x: 1.6, r: 1.3 }, { t: 'giraffe', s: 1602, x: -7.6, dir: 1 }, { t: 'log', s: 1634, x: 0, w: 10.6 },
   ],
   // Münzreihen: from, to, x → x2; arc = Bogen in der Luft
   coins: [

@@ -23,7 +23,7 @@ for (const id of Object.keys(LEVELS)) {
     assert.equal(sim.state, 'finish', JSON.stringify(log.find((l) => l[0] === 'die')?.[1]?.o ?? log.find((l) => l[0] === 'die')));
   });
   test(`${id}: Sprungschluchten gehen auf ganzer Breite`, () => {
-    for (const g of LEVELS[id].gaps) for (const x of [-4.5, 0, 4.5]) {
+    for (const g of LEVELS[id].gaps) if (!g.plates) for (const x of [-4.5, 0, 4.5]) {
       for (const lv of DIFFS) { const sim = make(id, [], { ...lv, lives: 1 }); sim.obstacles = []; sim.reset(g.from - 42); sim.speed = 17 * lv.speed;
       run(sim, (q) => { q.tx = x; if (q.s > g.to + 6) q.state = 'ok'; });
       assert.equal(sim.state, 'ok', `Schlucht ${g.from} x=${x} ${lv.name}`); }
@@ -45,9 +45,9 @@ test('Schutzblase fängt genau einen Zusammenstoß ab', () => {
   const sim = make(); sim.power.shield = true; const o = sim.obstacles[0]; sim.reset(o.s0 - 20); sim.power.shield = true; sim.invul = 0;
   run(sim, (q) => { q.tx = o.x; if (q.s > o.s0 + 4) q.state = 'ok'; }); assert.equal(sim.state, 'ok'); assert.equal(sim.power.shield, false);
 });
-test('Münzen und Sterne liegen nicht in Felsen', () => {
-  const sim = make();
-  for (const c of [...sim.coins, ...sim.items]) for (const o of sim.obstacles) if (!o.v) for (const k of o.cols) assert.ok(!hits(k, c.s, c.x, c.h - .2, .35, .5), `${c.t || 'Münze'} s=${c.s.toFixed(0)} in ${o.t} ${o.s0}`);
+for (const id of Object.keys(LEVELS)) test(`${id}: Münzen und Sterne liegen nicht in Hindernissen`, () => {
+  const sim = make(id);
+  for (const c of [...sim.coins, ...sim.items]) for (const o of sim.obstacles) if (!o.v && !o.vs && !o.amp && !o.drop) for (const k of o.cols) assert.ok(!hits(k, c.s, c.x, c.h - .2, .35, .5), `${c.t || 'Münze'} s=${c.s.toFixed(0)} in ${o.t} ${o.s0}`);
 });
 
 test('Leben: Leicht 3, Mittel 2, Schwer 1 – erst dann Game Over', () => {

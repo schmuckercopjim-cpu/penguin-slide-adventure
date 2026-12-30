@@ -1,5 +1,10 @@
 # Entwicklungstagebuch
 
+## 30.12.2026 – Version 0.4.0
+* 14 neue Level in fünf Welten, Baukasten für Strecken, neue Hindernisse, Musik je Welt, Vorschaubilder aus dem Spiel.
+* Behoben: Endlosschleife im Hauptmenü (Zuschauer auf endloser Menüstrecke), Speicher wird beim Weltwechsel freigegeben, Schanzen mit genug Auslauf, Rollfelsen bleiben nach 28 m liegen, passierte Hindernisse verdecken die Kamera nicht mehr.
+* „Goldrausch“ gibt es ab 80 % der Münzen (vorher 90 %).
+
 ## 30.12.2026 – Version 0.3.0
 * Messung auf dem iPad 6 (Fotos, 0.2.0): 44–47 Bilder/s während der Fahrt bei Schärfe 0,80, Rechnen 2,7–3,0 ms. Gebremst wird also beim Zeichnen, nicht beim Rechnen.
 * Weniger Eckpunkte (gemeinsame Punkte in Gras, Bäumen, Münzen), sparsamerer Himmel und Wind, kürzere Sicht in der leichten Stufe. Software-Vergleich der leichten Stufe: rund 28 % weniger Zeit je Bild.
@@ -25,5 +30,5 @@
 
 ### Bekannte Grenzen
 * Bildrate von 0.2.0 auf dem iPad noch nicht gemessen; Wärme, Gestengefühl und Klang ohne Rückmeldung.
-* 14 Level fehlen; Vorschaubilder der übrigen Welten sind nur Farbflächen mit Symbol.
+* Schwierigkeit der neuen Level ist nur mit dem Testfahrer geprüft, noch nicht von Menschen gespielt.
 * Der Speicher von Safari kann vom System geleert werden; einen Export des Spielstands gibt es noch nicht.

@@ -26,4 +26,9 @@ Bestätigtes Zielgerät (30.12.2026): iPad (6. Generation), iPadOS 17.7.11, 32 G
 * **Tiere:** Außen-Gruppe steht auf der Strecke, Innen-Gruppe wird animiert. Beides am selben Objekt ließ gespiegelte Tiere im Boden verschwinden (Fehler in 0.1.0).
 
 ## Ein neues Level bauen
-Datei nach dem Muster `js/levels/safari1.js` anlegen, in `js/levels/index.js` eintragen, in `js/config.js` `ready: true` setzen, in `sw.js` ergänzen, `npm test`.
+In `js/levels/more.js` mit dem Baukasten beschreiben, z. B. `b.go(30).slalom(4, ['rock']).jump(14).bridge([[30, 0, 4.6]], 'ice').cp()`. Dann in `js/config.js` eintragen, Vorschaubild mit `tools/make_previews.mjs` erzeugen, in `sw.js` ergänzen, `npm test` und `tests/visible.mjs`.
+
+## Bausteine und Umgebungen
+* Schluchten können Brücken oder bewegliche Plattformen haben (`plates`), Röhren verschiedene Oberflächen (`SKINS`), Bereiche eine eigene Umgebung (`zones`: Dach, Wohnzimmer, Küche, Treppe, Loft, Schacht, Kanal, Straße, Tempel, Schatzkammer, Lawine/Ausbruch).
+* Hindernisse sind Tabellen in `colliders.js`: stehend, niedrig (springen), Balken (ducken), dazu quer laufend, rollend, pendelnd, fallend.
+* Feste Teile werden je Abschnitt und Material zusammengefasst (Stadt: rund 100 Zeichenaufrufe in der leichten Stufe).

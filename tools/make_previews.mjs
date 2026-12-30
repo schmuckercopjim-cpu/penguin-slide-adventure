@@ -1,0 +1,6 @@
+// Vorschaubilder aller Level aus dem echten Spiel. Aufruf: node tools/make_previews.mjs <playwright-Pfad> (Server auf :8099)
+import { execFileSync } from 'node:child_process'; import { LEVELS } from '../js/levels/index.js';
+const { chromium } = await import(process.argv[2]), AT = { 'safari-1': 868, 'safari-2': 196, 'safari-3': 290, 'ice-1': 312, 'ice-2': 150, 'ice-3': 215, 'city-1': 120, 'city-2': 150, 'city-3': 60, 'volcano-1': 455, 'volcano-2': 130, 'volcano-3': 215, 'under-1': 60, 'under-2': 128, 'under-3': 1092 };
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+for (const id of process.argv[4]?.split(',') || Object.keys(LEVELS)) { const p = await b.newPage({ viewport: { width: 800, height: 450 } }); await p.goto('http://localhost:8099/tools/dev.html?l=' + id); await p.waitForFunction('window.ok', null, { timeout: 240000 }); await p.evaluate((s) => { S.sim.lives = 99; goto_(s, 1); }, +(+process.argv[3] || AT[id])); await p.screenshot({ path: '/tmp/pv.png', timeout: 120000 }); await p.close(); execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', '/tmp/pv.png', '-vf', 'scale=640:-1', '-q:v', '5', `assets/preview/${id}.jpg`]); }
+await b.close();

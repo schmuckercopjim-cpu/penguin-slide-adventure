@@ -1,5 +1,6 @@
 import safari1 from './safari1.js';
-export const LEVELS = { 'safari-1': safari1 };
+import * as M from './more.js';
+export const LEVELS = { 'safari-1': safari1, ...Object.fromEntries(Object.values(M).map((d) => [d.id, d])) };
 // Winterlandschaft hinter dem Hauptmenü (keine Hindernisse, läuft im Kreis)
 export const MENU_LEVEL = {
   id: 'menu', theme: 'winter', length: 900, finish: 1e9, speed: [9, 9], hills: { a: 9, b: 30 },

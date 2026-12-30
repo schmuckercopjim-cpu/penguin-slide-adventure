@@ -36,6 +36,21 @@ const SONGS = {
     if (k % 4 === 0) hiss(musicBus, t, .12, { f: 8200, g: .05, type: 'highpass' }); if (k === 0) drum(t, 90, .22);
   } },
 };
+// Weitere Welten: gleiche Instrumente, eigene Tonleiter, Tempo und Stimmung
+const world = (o) => ({ bpm: o.bpm, div: 4, len: 128, play(i, t) {
+  const bar = i >> 4, k = i & 15, root = o.roots[bar & 7], sc = o.scale, n = (d) => root + 12 + sc[((d % sc.length) + sc.length) % sc.length] + 12 * Math.floor(d / sc.length);
+  if (o.arp.includes(k)) o.lead(n([0, 2, 4, 2, 5, 4, 2, 1][(k + bar) & 7]), t, o.ag, k % 4 ? .3 : -.3);
+  const m = o.mel[bar & 7][k]; if (m !== '-' && m !== undefined) o.sing(n(parseInt(m, 16)) + (o.up || 0), t, .17, .15);
+  if (o.bass.includes(k)) tone(musicBus, hz(root - 12), t, o.bl || .34, { type: o.bt || 'triangle', g: .28 });
+  if (o.kick.includes(k)) drum(t, 105, .45); if (o.snare?.includes(k)) hiss(musicBus, t, .12, { f: 1900, g: .16 }); if (o.hat) hiss(musicBus, t, .04, { f: 7600, g: k % 4 === 2 ? .09 : .035, type: 'highpass' });
+} });
+const pluck = (n, t, g, pan) => { tone(musicBus, hz(n), t, .3, { type: 'triangle', g, pan }); tone(musicBus, hz(n) * 2, t, .12, { g: g * .4, pan }); }, horn = (n, t, g, pan) => { tone(musicBus, hz(n), t, .38, { type: 'sawtooth', g: g * .32, a: .03, pan }); tone(musicBus, hz(n), t, .38, { type: 'triangle', g: g * .7, a: .02, pan }); };
+Object.assign(SONGS, {
+  ice: world({ bpm: 124, roots: [50, 50, 46, 48, 50, 53, 46, 48], scale: [0, 2, 3, 7, 10], arp: [0, 2, 4, 6, 8, 10, 12, 14], ag: .06, lead: bell, sing: bell, up: 12, bass: [0, 6, 8, 14], kick: [0, 8], snare: [4, 12], hat: 1, mel: ['4---3-2---0-----', '2-3-4---5-4-----', '5---4-2---3-----', '3-2-0-----2-----', '4---5-7---5-----', '7-5-4---3-2-----', '4-3-2---0-2-----', '0---------------'] }),
+  city: world({ bpm: 108, roots: [48, 57, 53, 55, 52, 57, 50, 55], scale: [0, 2, 4, 7, 9, 11], arp: [2, 6, 10, 14], ag: .11, lead: pluck, sing: mallet, bass: [0, 3, 6, 8, 11, 14], bl: .2, kick: [0, 7, 10], snare: [4, 12], hat: 1, mel: ['0-2-3--4--3-2---', '4--3--2-0-------', '2-3-4--5--4-3---', '5--4--3-2-------', '4-4-5--4--3-2---', '3--2--0-2-------', '0-2-3--4--5-4---', '3---2---0-------'] }),
+  volcano: world({ bpm: 132, roots: [45, 45, 46, 45, 48, 46, 43, 45], scale: [0, 1, 4, 5, 7, 8], arp: [0, 3, 6, 8, 11, 14], ag: .1, lead: pluck, sing: horn, bass: [0, 2, 6, 8, 10, 14], bl: .16, bt: 'sawtooth', kick: [0, 4, 6, 8, 12], snare: [3, 11, 15], mel: ['4---3-2-4-------', '5---4-2-0-------', '1-2-4---5-4-----', '4-----2---0-----', '4---5-7-5-4-----', '5-4-2-1-2-------', '0-1-2-4-5-7-----', '4---------------'] }),
+  under: world({ bpm: 96, roots: [43, 46, 41, 43, 48, 46, 39, 43], scale: [0, 2, 3, 5, 7, 10], arp: [0, 4, 7, 10], ag: .1, lead: mallet, sing: bell, bass: [0, 8, 11], bl: .5, kick: [0, 10], snare: [12], mel: ['4-------2---3---', '4---5---7-------', '5---4---2-------', '3-2-----0-------', '7-------5---4---', '5---4---3-------', '2---3---4---5---', '4---------------'] }),
+});
 function tick() { if (!song || !opt.music || ac.state !== 'running') { next = 0; return; } const S = SONGS[song], d = 60 / S.bpm / S.div; if (next < ac.currentTime) next = ac.currentTime + .05; while (next < ac.currentTime + .22) { S.play(step % S.len, next); step++; next += d; } }
 export function music(name) { if (song !== name) { song = name; step = 0; } }
 /** Dauergeräusche passend zur Fahrt */
@@ -57,6 +72,7 @@ export function sfx(n, a) {
     case 'fall': tone(sfxBus, 1300, t, 1.1, { to: 180, g: .2, type: 'triangle' }); hiss(sfxBus, t + 1, .5, { f: 900, to: 300, g: .35 }); break;
     case 'shield': hiss(sfxBus, t, .3, { f: 3000, to: 800, g: .3 }); tone(sfxBus, 1400, t, .25, { to: 300, g: .2 }); break;
     case 'checkpoint': [67, 72, 76].forEach((m, i) => tone(sfxBus, hz(m), t + i * .1, .4, { g: .16, type: 'triangle' })); break;
+    case 'thud': tone(sfxBus, 90, t, .3, { to: 36, g: .5 }); hiss(sfxBus, t, .25, { f: 600, to: 150, g: .3, type: 'lowpass' }); break;
     case 'elephant': [0, .05].forEach((q) => tone(sfxBus, 210 + q * 900, t, .8, { to: 330, g: .1, type: 'sawtooth', a: .08 })); break;
     case 'win': [60, 64, 67, 72, 67, 72, 76].forEach((m, i) => { tone(sfxBus, hz(m + 12), t + i * .12, .5, { g: .15, type: 'triangle' }); }); [0, .3, .55, .8].forEach((q) => squeak(t + .9 + q, 800, 1500, .14, .13)); break;
     case 'star': tone(sfxBus, hz(84 + (a || 0) * 4), t, .5, { g: .2, type: 'triangle' }); tone(sfxBus, hz(91 + (a || 0) * 4), t + .07, .5, { g: .12 }); break;

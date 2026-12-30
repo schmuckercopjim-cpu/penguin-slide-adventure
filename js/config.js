@@ -1,5 +1,5 @@
 // Zentrale Konfiguration. Bei jeder Änderung am Spiel VERSION erhöhen (gleich wie in sw.js).
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const PHYS = {
   step: 1 / 120,        // fester Rechenschritt: bei 36 m/s nur 0,3 m Weg – nichts wird übersprungen
@@ -24,22 +24,22 @@ export const DIFFS = [
 // ready:false = noch nicht gebaut, wird im Menü ehrlich als „in Arbeit“ angezeigt.
 export const WORLDS = [
   { id: 'safari', name: 'SAFARI ADVENTURE', sub: 'Savanne im Abendlicht', icon: '🦒', css: 'linear-gradient(#ffb45c,#e8743a 55%,#a5702f)',
-    levels: [{ id: 'safari-1', name: 'Abfahrt zum Wasserloch', diff: 1, ready: true }, { id: 'safari-2', name: 'Große Wanderung', diff: 2 }, { id: 'safari-3', name: 'Schlucht der Löwen', diff: 2 }] },
+    levels: [{ id: 'safari-1', name: 'Abfahrt zum Wasserloch', diff: 1, ready: true }, { id: 'safari-2', name: 'Große Wanderung', diff: 2, ready: true }, { id: 'safari-3', name: 'Schlucht der Löwen', diff: 2, ready: true }] },
   { id: 'ice', name: 'ICE MOUNTAIN', sub: 'Gletscher und Eistunnel', icon: '🏔️', css: 'linear-gradient(#8ec9ff,#cfeaff 60%,#fff)',
-    levels: [{ id: 'ice-1', name: 'Gletscherstart', diff: 2 }, { id: 'ice-2', name: 'Blauer Eistunnel', diff: 3 }, { id: 'ice-3', name: 'Lawine!', diff: 3 }] },
+    levels: [{ id: 'ice-1', name: 'Gletscherstart', diff: 2, ready: true }, { id: 'ice-2', name: 'Blauer Eistunnel', diff: 3, ready: true }, { id: 'ice-3', name: 'Lawine!', diff: 3, ready: true }] },
   { id: 'city', name: 'WINTER CITY ADVENTURE', sub: 'Dächer, Loft, Kanal', icon: '🏙️', css: 'linear-gradient(#28406e,#5b78ab 60%,#e6eefb)',
-    levels: [{ id: 'city-1', name: 'Über den Dächern', diff: 3 }, { id: 'city-2', name: 'Durchs Wohnzimmer', diff: 3 }, { id: 'city-3', name: 'Kanalflucht', diff: 4 }] },
+    levels: [{ id: 'city-1', name: 'Über den Dächern', diff: 3, ready: true }, { id: 'city-2', name: 'Durchs Wohnzimmer', diff: 3, ready: true }, { id: 'city-3', name: 'Kanalflucht', diff: 4, ready: true }] },
   { id: 'volcano', name: 'VOLCANO ADVENTURE', sub: 'Lava und Tempel', icon: '🌋', css: 'linear-gradient(#3a1f2b,#8f2f1e 60%,#ff8a2b)',
-    levels: [{ id: 'volcano-1', name: 'Aschefeld', diff: 4 }, { id: 'volcano-2', name: 'Tempel der Glut', diff: 4 }, { id: 'volcano-3', name: 'Ausbruch', diff: 5 }] },
+    levels: [{ id: 'volcano-1', name: 'Aschefeld', diff: 4, ready: true }, { id: 'volcano-2', name: 'Tempel der Glut', diff: 4, ready: true }, { id: 'volcano-3', name: 'Ausbruch', diff: 5, ready: true }] },
   { id: 'under', name: 'UNDERGROUND ADVENTURE', sub: 'Höhlen und Rohre', icon: '💎', css: 'linear-gradient(#10243a,#1d5a6e 60%,#46c3b0)',
-    levels: [{ id: 'under-1', name: 'Tropfsteinhöhle', diff: 4 }, { id: 'under-2', name: 'Rohrlabyrinth', diff: 5 }, { id: 'under-3', name: 'Schatzkammer', diff: 5 }] },
+    levels: [{ id: 'under-1', name: 'Tropfsteinhöhle', diff: 4, ready: true }, { id: 'under-2', name: 'Rohrlabyrinth', diff: 5, ready: true }, { id: 'under-3', name: 'Schatzkammer', diff: 5, ready: true }] },
 ];
 export const ALL_LEVELS = WORLDS.flatMap((w) => w.levels.map((l, i) => ({ ...l, world: w, num: i + 1 })));
 
 export const ACHIEVEMENTS = [
   { id: 'first', name: 'Erste Abfahrt', text: 'Ein Level geschafft' },
   { id: 'clean', name: 'Ohne Kratzer', text: 'Level ohne Zusammenstoß' },
-  { id: 'allcoins', name: 'Goldrausch', text: '90 % der Münzen eines Levels' },
+  { id: 'allcoins', name: 'Goldrausch', text: '80 % der Münzen eines Levels' },
   { id: 'stars', name: 'Sternenfänger', text: 'Alle 3 Sterne in einem Level' },
   { id: 'chest', name: 'Schatzsucher', text: 'Versteckten Schatz gefunden' },
   { id: 'elephant', name: 'Elefanten-Rutscher', text: 'Unter einem Elefanten durch' },

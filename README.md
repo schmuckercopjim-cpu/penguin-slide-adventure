@@ -2,7 +2,17 @@
 
 Ein eigenes, werbefreies 3D-Rodelspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung, offline spielbar.
 
-**Stand: Version 0.3.0 – Safari Level 1 ist vollständig spielbar.** Die übrigen 14 Level sind im Menü ehrlich als „In Arbeit“ markiert.
+**Stand: Version 0.4.0 – alle 5 Welten mit 15 Leveln sind spielbar.**
+
+| Welt | Level | Besonderheiten |
+|---|---|---|
+| Safari | Abfahrt zum Wasserloch · Große Wanderung · Schlucht der Löwen | Elefanten, Gnuherden, Giraffen, schlafende Löwen, Steinschlag |
+| Ice Mountain | Gletscherstart · Blauer Eistunnel · Lawine! | Eistunnel, Eisbrücken, Eiszapfen, Schneekugeln, Schneesturm |
+| Winter City | Über den Dächern · Durchs Wohnzimmer · Kanalflucht | Dächer, Loft, Küche, Treppen, Lüftungsschacht, Kanal, Straße – alles zusammenhängend gebaut |
+| Volcano | Aschefeld · Tempel der Glut · Ausbruch | Lavaflüsse, Feuersäulen, wandernde Säulen, bewegliche Plattformen, fallende Brocken |
+| Underground | Tropfsteinhöhle · Rohrlabyrinth · Schatzkammer | Höhlen, Rohre mit drehenden Rädern, Strudel, Wasserfälle, Schatzkammer |
+
+Das nächste Level wird frei, sobald das vorherige geschafft ist.
 
 ## Als App installieren (iPad)
 Voraussetzung: Das Projekt ist über GitHub Pages veröffentlicht (siehe unten).
@@ -57,8 +67,9 @@ css/style.css                             Menüs und Anzeige
 js/main.js                                Ablauf, Menüs, Ergebnis
 js/config.js                              Version, Physikwerte, Welten- und Levelliste
 js/audio.js · js/storage.js               Musik/Geräusche · Spielstand
-js/levels/                                Leveldaten (reine Daten)
+js/levels/                                Leveldaten · compose.js = Baukasten · more.js = 14 Strecken
 js/world/track.js · env.js                Streckengeometrie · Gelände, Himmel, Tunnel, Bewuchs
+js/world/themes.js · city.js              Farben und Licht aller Welten · Räume der Winterstadt
 js/models/                                Pinguin, Tiere, Requisiten (prozedural)
 js/game/sim.js · colliders.js             Spielregeln, Physik, Kollision (ohne Grafik)
 js/game/stage.js · fx.js · input.js       Darstellung, Kamera, Licht · Partikel · Touch

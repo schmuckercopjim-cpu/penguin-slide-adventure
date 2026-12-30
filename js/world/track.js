@@ -11,7 +11,7 @@ export class Track {
   constructor(def) {
     this.def = def; this.length = def.length;
     this.gaps = def.gaps || []; this.ramps = def.ramps || []; this.tunnels = def.tunnels || [];
-    this.half = def.half || 5.5;
+    this.half = def.half || 5.5; this.zones = def.zones || []; this.flat = !!def.flat; this.clock = 0;
     const n = Math.ceil(def.length / DS) + 2;
     this.n = n;
     this.px = new Float32Array(n); this.py = new Float32Array(n); this.pz = new Float32Array(n);
@@ -46,13 +46,22 @@ export class Track {
   inTunnel(s) { for (const t of this.tunnels) if (s > t.from && s < t.to) return t; return null; }
   gapAt(s) { for (const g of this.gaps) if (s > g.from && s < g.to) return g; return null; }
 
+  zoneAt(s) { for (const z of this.zones) if (s >= z.from && s < z.to) return z; return null; }
+  halfAt(s) { return this.zoneAt(s)?.half ?? this.half; }
+  plateX(p, t = this.clock) { return p.x + (p.amp ? p.amp * Math.sin(p.w0 * t + p.ph) : 0); }
+  /** Brücke oder Plattform unter (s, x)? */
+  plateAt(g, s, x, t) { if (g.plates) for (const p of g.plates) if (s >= p.a && s <= p.b && Math.abs(x - this.plateX(p, t)) < p.w / 2) return p; return null; }
+  /** offenes Loch (Schlucht ohne Brücke darunter)? */
+  hole(s, x, t) { const g = this.gapAt(s); return !!g && !this.plateAt(g, s, x, t); }
+
   /** Höhe der Fahrbahn relativ zur Mittellinie (ohne Rampen) */
   ground(s, x) {
-    if (this.gapAt(s)) return -this.depth(s, x);
+    if (this.hole(s, x)) return -this.depth(s, x);
     return this.surface(s, x);
   }
-  depth(s, x) { return 15 + 3 * noise2(s * 0.3, x * 0.2); }
+  depth(s, x) { return (this.gapAt(s)?.depth || this.def.depth || 15) + 3 * noise2(s * 0.3, x * 0.2); }
   surface(s, x) {
+    if (this.flat) return 0;
     const ax = Math.abs(x), tb = this.tube(s) * 7;
     let h = 0;
     const b = clamp((ax - this.half) / 3, 0, 1);
@@ -65,7 +74,8 @@ export class Track {
     const d = Math.abs(x) - EDGE, th = this.theta(s);
     const wx = this.at(this.px, s) + Math.cos(th) * x, wz = this.at(this.pz, s) + Math.sin(th) * x;
     const o = this.def.hills || { a: 7, b: 16 };
-    return fbm2(wx * 0.09, wz * 0.09) * Math.min(d * 0.25, 1.3) * 1.2 + smooth(d / 85) * (o.a + o.b * fbm2(wx * 0.018 + 3, wz * 0.018));
+    const ch = this.def.channel ? -5.2 * smooth((d - 1.2) / 2.6) * smooth((17 - d) / 5) : 0;      // Graben für Lava oder Wasser
+    return ch + fbm2(wx * 0.09, wz * 0.09) * Math.min(d * 0.25, 1.3) * 1.2 + smooth(d / 85) * (o.a + o.b * fbm2(wx * 0.018 + 3, wz * 0.018));
   }
   rampAt(s, x) {
     for (const r of this.ramps) if (s >= r.s && s < r.s + r.len && Math.abs(x - (r.x || 0)) < r.w / 2) return r;
@@ -90,7 +100,7 @@ export class Track {
   }
   /** Neigung der Oberfläche quer zur Fahrt (Rollwinkel) */
   rollAt(s, x) {
-    if (this.gapAt(s)) return 0;
+    if (this.hole(s, x)) return 0;
     const k = this.tube(s), e = 0.3;
     return clamp(x, -EDGE, EDGE) * k + Math.atan((this.surface(s, x + e) - this.surface(s, x - e)) / (2 * e)) * (Math.abs(x) < EDGE ? 1 : 0);
   }

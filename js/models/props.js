@@ -10,9 +10,9 @@ export function tint(g, hex, f) {
   for (let i = 0; i < n; i++) { const k = f ? f(g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)) : 1; a[i * 3] = c[0] * k; a[i * 3 + 1] = c[1] * k; a[i * 3 + 2] = c[2] * k; }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
 }
-const place = (g, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s)); return g.applyMatrix4(m); };
+export const place = (g, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s)); return g.applyMatrix4(m); };
 // zusammenfügen und doppelte Punkte teilen (die Grafikkarte rechnet dann nur einen Bruchteil der Ecken)
-const merge = (l) => mergeVertices(mergeGeometries(l.map((g) => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'uv'].includes(k)) g.deleteAttribute(k); return g; }), false), 1e-4);
+export const merge = (l) => mergeVertices(mergeGeometries(l.map((g) => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'uv'].includes(k)) g.deleteAttribute(k); return g; }), false), 1e-4);
 
 /** Fels: verrauschte Kugel mit Bruchkanten, r≈1, steht bei y=0 */
 export function rockGeo(seed, c1 = '#8a5f45', c2 = '#c9966a', snow = false) {
@@ -114,7 +114,7 @@ export function groundTex(kind) {
   c.getContext('2d').putImageData(I, 0, 0); b.getContext('2d').putImageData(J, 0, 0);
   const T = [new THREE.CanvasTexture(c), new THREE.CanvasTexture(b)]; T[0].colorSpace = THREE.SRGBColorSpace; for (const t of T) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; } return T;
 }
-const paintTex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const paintTex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 /** Holzrampe mit aufgemalten Fischgräten-Pfeilen; Profil kommt aus der Physik */
 export function rampMesh(r, track) {
   const tex = paintTex(256, 512, (g, w, h) => {

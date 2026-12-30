@@ -16,7 +16,7 @@ const level = () => DIFFS.find((d) => d.id === S.diff) || DIFFS[0], hearts = (n,
 // ---------------------------------------------------------------- Fortschritt
 const unlocked = (l) => { const i = ALL_LEVELS.findIndex((q) => q.id === l.id); return i <= 0 || !!save.levels[ALL_LEVELS[i - 1].id]?.done; };
 const worldOpen = (w) => unlocked(ALL_LEVELS.find((l) => l.world === w));
-const pic = (id, w) => LEVELS[id] ? `background-image:url(${window.PSA_PREVIEW || 'assets/preview/safari-1.jpg'})` : `background:${w.css}`;
+const pic = (id, w) => LEVELS[id] ? `background-image:url(assets/preview/${id}.jpg)` : `background:${w.css}`;
 const diff = (n) => `<span class="diff" aria-label="Schwierigkeit ${n} von 5">${'●'.repeat(n)}<i>${'●'.repeat(5 - n)}</i></span>`;
 
 // ---------------------------------------------------------------- Bildschirme
@@ -94,7 +94,7 @@ async function toMenu() {
 }
 async function play(l) {
   if (busy) return; busy = true; current = l; mode = 'load'; ui.innerHTML = ''; hud.hidden = true; $('#l-text').textContent = `${l.world.name} · Level ${l.num}`; loading(true, .03); await new Promise((r) => setTimeout(r, 380));
-  stage.menu = false; await stage.load(LEVELS[l.id], onGame, (p) => loading(true, p), level()); busy = false; au.music(LEVELS[l.id].theme); begin(); loading(false);
+  stage.menu = false; await stage.load(LEVELS[l.id], onGame, (p) => loading(true, p), level()); busy = false; au.music(LEVELS[l.id].theme); stage.thud = () => au.sfx('thud'); begin(); loading(false);
 }
 function restart() { stage.restart(onGame, level()); begin(); }
 function begin() {
@@ -114,6 +114,19 @@ const HINTS = {
   jump: [H('<path d="M24 42V7M12 19 24 6l12 13"/>'), 'Baumstamm! Schnell nach oben wischen', 'Baumstamm! Auf SPRUNG tippen'],
   duck: [H('<path d="M24 6v35M12 29l12 13 12-13"/>'), 'Giraffenhals! Nach unten wischen', 'Giraffenhals! Auf DUCKEN tippen'],
   elephants: [H('<path d="M8 40V22a16 16 0 0 1 32 0v18M18 40V28h12v12"/>'), 'Elefanten! Zwischen den Beinen passt du durch'],
+  bridge: [H('<path d="M8 40 18 8M40 40 30 8M12 28h24M15 17h18"/>'), 'Schmale Brücke! Bleib in der Mitte'],
+  platform: [H('<path d="M10 30h28M4 18h12M4 18l5-5M4 18l5 5M44 18H32M44 18l-5-5M44 18l-5 5"/>'), 'Die Plattformen bewegen sich! Fahr mit'],
+  ring: [H('<circle cx="24" cy="24" r="17"/><path d="M24 24 15 40M24 24l9 16"/>'), 'Ziel auf die Öffnung im Rad'],
+  indoor: [H('<path d="M6 24 24 8l18 16M12 20v20h24V20"/>'), 'Durchs Fenster in die Wohnung! Über Sofas springen, unter Tischen ducken'],
+  vent: [H('<path d="M8 10h32v28H8zM8 19h32M8 29h32"/>'), 'Im Lüftungsschacht ist es eng'],
+  street: [H('<path d="M8 30h32v-8l-6-10H14L8 22zM14 34v4M34 34v4"/>'), 'Achtung, Autos queren die Straße'],
+  lava: [H('<path d="M24 6c6 10 12 14 12 23a12 12 0 0 1-24 0c0-6 5-8 6-14"/>'), 'Lavarisse überspringen, Feuersäulen ausweichen'],
+  swing: [H('<path d="M24 6v36M8 24h10M8 24l5-5M8 24l5 5M40 24H30M40 24l-5-5M40 24l-5 5"/>'), 'Die Säulen wandern hin und her'],
+  eruption: [H('<path d="M6 42 18 16h12l12 26zM20 10l-3-6M28 10l3-6"/>'), 'Der Vulkan bricht aus! Achte auf fallende Brocken'],
+  avalanche: [H('<path d="M4 40 20 12l8 12 6-7 10 23z"/>'), 'Lawine! Weich den Schneekugeln aus'],
+  lion: [H('<path d="M24 42V7M12 19 24 6l12 13"/>'), 'Pst, schlafende Löwen. Leise drüberspringen!'],
+  fall: [H('<path d="M8 8v32M20 8v32M32 8v32M42 8v32"/>'), 'Über den Wasserfall springen'],
+  whirl: [H('<path d="M24 24a4 4 0 1 1 4 5 9 9 0 1 1 6-9 15 15 0 1 1-15-14"/>'), 'Strudel ziehen dich an. Spring drüber'],
   tunnel: [H('<path d="M6 26a18 18 0 0 0 36 0M36 14l6 11 5-9"/>'), 'Im Tunnel kannst du die Wände hinauffahren'],
 };
 let hintT = 0;
@@ -127,25 +140,25 @@ function onGame(e, a) {
     case 'shieldbreak': au.sfx('shield'); toast('Blase geplatzt!'); break;
     case 'elephant': au.sfx('elephant'); achieve('elephant'); break;
     case 'hint': { const h = HINTS[a]; $('#h-hint').innerHTML = `${h[0]}<span>${S.control === 'pads' && h[2] || h[1]}</span>`; $('#h-hint').className = 'on'; hintT = 3.2; break; }
-    case 'die': au.sfx(a.kind); input.enabled = false; if (sim.lives > 0) { toast(`${OUCH[a.o?.t] || 'Ab in die Schlucht!'}<br><small>${sim.lives === 1 ? 'Noch 1 Leben' : `Noch ${sim.lives} Leben`}</small>`); break; } setTimeout(() => { if (mode === 'play' && stage.sim === sim && (sim.state === 'crash' || sim.state === 'fall')) gameOver(a); }, 1500); break;
+    case 'die': au.sfx(a.kind); input.enabled = false; if (sim.lives > 0) { toast(`${OUCH[a.o?.t] || 'Abgestürzt!'}<br><small>${sim.lives === 1 ? 'Noch 1 Leben' : `Noch ${sim.lives} Leben`}</small>`); break; } setTimeout(() => { if (mode === 'play' && stage.sim === sim && (sim.state === 'crash' || sim.state === 'fall')) gameOver(a); }, 1500); break;
     case 'revive': au.sfx('checkpoint'); input.enabled = mode === 'play'; toast('Weiter geht’s!'); break;
     case 'finish': au.sfx('win'); input.enabled = false; $('#h-hint').className = ''; setTimeout(() => { if (mode === 'play' && stage.sim === sim) complete(); }, 2600); break;
   }
 }
-const OUCH = { rock: 'Der Fels war härter.', mound: 'Termitenhügel gerammt!', log: 'Der Baumstamm lag im Weg.', weed: 'Vom Dornenbusch überrollt!', zebra: 'Zebrastreifen übersehen!', giraffe: 'Hals nicht gesehen!', elephant: 'Der Elefant hat gewonnen.', calf: 'Baby-Elefant hatte Vorfahrt.', spire: 'Tropfstein erwischt!' };
+const OUCH = { rock: 'Der Fels war härter.', mound: 'Termitenhügel gerammt!', log: 'Der Baumstamm lag im Weg.', weed: 'Vom Dornenbusch überrollt!', zebra: 'Zebrastreifen übersehen!', giraffe: 'Hals nicht gesehen!', elephant: 'Der Elefant hat gewonnen.', calf: 'Baby-Elefant hatte Vorfahrt.', spire: 'Tropfstein erwischt!', shard: 'Eiszacken gerammt!', snowman: 'Der Schneemann war im Weg.', drift: 'In der Schneewehe gelandet.', icicles: 'Kopf an Eiszapfen!', icicleDrop: 'Ein Eiszapfen ist heruntergefallen!', snowball: 'Von der Schneekugel überrollt!', boulder: 'Vom Felsbrocken überrollt!', gnu: 'Die Gnus haben Vorfahrt.', lion: 'Den Löwen geweckt!', dropRock: 'Steinschlag!', bomb: 'Vulkanbrocken abbekommen!', chimney: 'Kamin gerammt!', tank: 'Der Wassertank steht fest.', cabinet: 'Der Schrank war zu.', plant: 'Die arme Zimmerpflanze!', barrel: 'Rums, ein Fass!', valve: 'Am Ventil hängengeblieben.', sofa: 'Nicht zum Hinsetzen gedacht.', barrier: 'Hier war abgesperrt.', crates: 'Kisten gestapelt, Pinguin gestoppt.', pipelow: 'Über das Rohr gestolpert.', pipebar: 'Kopf am Rohr!', beam: 'Kopf am Steinbalken!', table: 'Kopf am Tisch!', car: 'Das Auto war schneller.', pillar: 'Säule getroffen!', idol: 'Die Statue schaut böse.', geyser: 'Heiß, heiß, heiß!', crack: 'Am Lavariss verbrannt!', rubble: 'Über Trümmer gestolpert.', mushroom: 'Pilz gerammt!', whirl: 'Vom Strudel verschluckt!', ring: 'Am Rad hängengeblieben!' };
 function gameOver({ kind, o }) {
   mode = 'over'; hud.hidden = true; $('#pads').hidden = true; const s = stage.sim, cp = s.level.checkpoint && s.checkpoint;
-  show(`<section class="screen center"><div class="box"><h2>GAME OVER</h2><p>${kind === 'fall' ? 'Ab in die Schlucht!' : OUCH[o?.t] || 'Autsch!'}</p><table class="tbl"><tr class="big"><td>Punkte</td><td>${fmt(s.score)}</td></tr><tr><td>Strecke</td><td>${Math.min(99, Math.floor(s.s / s.def.finish * 100))} %</td></tr><tr><td>Münzen</td><td>${s.coinCount}</td></tr></table>
+  show(`<section class="screen center"><div class="box"><h2>GAME OVER</h2><p>${kind === 'fall' ? 'Abgestürzt!' : OUCH[o?.t] || 'Autsch!'}</p><table class="tbl"><tr class="big"><td>Punkte</td><td>${fmt(s.score)}</td></tr><tr><td>Strecke</td><td>${Math.min(99, Math.floor(s.s / s.def.finish * 100))} %</td></tr><tr><td>Münzen</td><td>${s.coinCount}</td></tr></table>
    <div class="row">${cp ? '<button class="btn go" data-c>Ab Checkpoint</button><button class="btn" data-r>Von vorne</button>' : '<button class="btn go" data-r>Nochmal</button>'}<button class="btn" data-m>Hauptmenü</button></div></div></section>`,
   { '[data-c]': () => { s.resume(); stage.trailPts = []; stage.snapCam(); begin(); }, '[data-r]': restart, '[data-m]': toMenu });
 }
 function complete() {
   mode = 'done'; hud.hidden = true; $('#pads').hidden = true; const s = stage.sim, total = s.coins.length, n = record(current.id, { score: s.score, time: s.time, stars: s.stars, coins: s.coinCount, total }, s.level.id);
-  const got = [achieve('first') && 'first', !s.crashes && achieve('clean') && 'clean', s.coinCount >= total * .9 && achieve('allcoins') && 'allcoins', s.stars === 3 && achieve('stars') && 'stars'].filter(Boolean).map((i) => ACHIEVEMENTS.find((a) => a.id === i).name);
+  const got = [achieve('first') && 'first', !s.crashes && achieve('clean') && 'clean', s.coinCount >= total * .8 && achieve('allcoins') && 'allcoins', s.stars === 3 && achieve('stars') && 'stars'].filter(Boolean).map((i) => ACHIEVEMENTS.find((a) => a.id === i).name);
   const nx = ALL_LEVELS[ALL_LEVELS.findIndex((l) => l.id === current.id) + 1], tag = '<span class="new">Rekord</span>';
   show(`<section class="screen center"><div class="box"><h2>Geschafft!</h2><p>${s.level.name} · ${hearts(s.lives, s.level.lives)}</p><div class="stars">${[0, 1, 2].map((i) => `<i class="${i < s.stars ? 'on' : ''}" style="animation-delay:${.25 + i * .3}s">★</i>`).join('')}</div>
    <table class="tbl"><tr><td>Münzen</td><td>${s.coinCount} von ${total}</td></tr><tr><td>Zeit${n.time ? tag : ''}</td><td>${time(s.time)}</td></tr>${s.bonuses.map(([a, b]) => `<tr><td>${a}</td><td>+${fmt(b)}</td></tr>`).join('')}<tr class="big"><td>Punkte${n.score ? tag : ''}</td><td>${fmt(s.score)}</td></tr></table>
-   ${got.length ? `<p>Neuer Erfolg: ${got.join(', ')}</p>` : ''}${nx && !nx.ready ? `<p>Level ${nx.num} „${nx.name}“ ist freigeschaltet, wird aber noch gebaut.</p>` : ''}
+   ${got.length ? `<p>Neuer Erfolg: ${got.join(', ')}</p>` : ''}${nx && !nx.ready ? `<p>Level ${nx.num} „${nx.name}“ ist freigeschaltet, wird aber noch gebaut.</p>` : ''}${nx?.ready && nx.world !== current.world ? `<p>Neue Welt freigeschaltet: ${nx.world.name}!</p>` : ''}${!nx ? '<p>Du hast alle 15 Level geschafft. Pinguin-Champion!</p>' : ''}
    <div class="row">${nx?.ready ? '<button class="btn go" data-n>Nächstes Level</button>' : ''}<button class="btn ${nx?.ready ? '' : 'go'}" data-r>Nochmal</button><button class="btn" data-m>Hauptmenü</button></div></div></section>`,
   { '[data-n]': () => play(nx), '[data-r]': restart, '[data-m]': toMenu });
   for (let i = 0; i < s.stars; i++) setTimeout(() => au.sfx('star', i), 350 + i * 300);

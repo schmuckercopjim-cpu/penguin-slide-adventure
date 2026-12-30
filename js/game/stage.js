@@ -1,6 +1,8 @@
 // Die Bühne: Renderer, Licht, Kamera und Darstellung einer Fahrt (Sim).
 import * as THREE from '../three/three.module.js';
-import { Env, THEMES } from '../world/env.js';
+import { Env, themeOf } from '../world/env.js';
+import { SKINS } from '../world/themes.js';
+import * as P2 from '../models/props2.js';
 import { Track } from '../world/track.js';
 import { Sim } from './sim.js';
 import { Particles } from './fx.js';
@@ -67,7 +69,7 @@ export class Stage {
     this.pr = keep.pr; this.setLite(keep.lite); this.sun.castShadow = keep.shadow; this.resize(); return out;
   }
   async load(def, emit, progress = () => {}, level) { this.level = level;
-    this.unload(); const T = THEMES[def.theme]; this.def = def; this.theme = T;
+    this.unload(); const T = themeOf(def); this.def = def; this.theme = T;
     this.track = new Track(def); this.sim = new Sim(this.track, def, (e, a) => { this.onEvent(e, a); emit(e, a); }, level);
     this.env = new Env(this.track, def, this.lite ? 'fast' : this.quality); this.scene.add(this.env.group);
     for (const p of this.env.build()) { progress(p); await new Promise((r) => setTimeout(r)); }
@@ -75,7 +77,7 @@ export class Stage {
     this.sun.color.set(T.sun); this.hemi.color.set(T.hemi[0]); this.hemi.groundColor.set(T.hemi[1]);
     const es = new THREE.Scene(); const sk = new THREE.Mesh(this.env.skyMesh.geometry, this.env.skyMesh.material); es.add(sk); const fl = new THREE.Mesh(new THREE.CircleGeometry(9, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: T.path, side: 2 })); fl.position.y = -1.2; es.add(fl);
     const pm = new THREE.PMREMGenerator(this.r); this.envRT = pm.fromScene(es, .03, .1, 40); pm.dispose(); this.env.bakeSky(this.r);
-    { const c = def.theme === 'winter' ? [.35, .5, .72] : [.045, .02, .01], a = this.trailG.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, ...c); a.needsUpdate = true; }
+    { const c = T.trail, a = this.trailG.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, ...c); a.needsUpdate = true; }
     this.buildThings();
     // Spiegelungen nur für glänzende Dinge (Pinguin, Münzen, Wasser) – auf dem Boden wären sie teuer und unsichtbar
     this.scene.traverse((o) => { const m = o.material; if (m?.isMeshStandardMaterial) { m.userData.ei ??= m.envMapIntensity; m.envMap = this.envRT.texture; m.envMapIntensity = m.userData.ei * .75; } });
@@ -89,7 +91,7 @@ export class Stage {
     this.obs.forEach((v, i) => { if (v) v.o = this.sim.obstacles[i]; });
     this.trailPts = []; this.winT = 0; this.confT = 0; this.fx.p.forEach((p) => { p.life = 0; }); this.snapCam(); this.place(0);
   }
-  unload() { this.lastK = -1; if (!this.env) return; this.scene.remove(this.env.group, this.things); this.env.dispose(); this.things.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); this.envRT?.dispose(); this.env = null; }
+  unload() { this.lastK = -1; if (!this.env) return; this.scene.remove(this.env.group, this.things); this.env.dispose(); this.things.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); }); this.envRT?.dispose(); this.env = null; }
   buildThings() {
     const G = this.things = new THREE.Group(); this.scene.add(G); const sim = this.sim, R = rng(3);
     this.obs = sim.obstacles.map((o) => { const v = this.makeObstacle(o); if (v) { G.add(v.g); v.o = o; } return v; });
@@ -105,32 +107,58 @@ export class Stage {
       m.castShadow = true; g.add(m); g.userData.m = m; G.add(g); return g;
     });
     // Zuschauer am Rand
-    this.watch = []; if (this.def.theme === 'safari') for (let s = 50; s < this.def.finish; s += 62 + R() * 50) { if (this.track.inTunnel(s) || this.track.gapAt(s) || this.track.tube(s) > 0) continue; for (let k = 0; k < 2 + R() * 2; k++) { const m = A.meerkat(), x = (R() < .5 ? -1 : 1) * (8.8 + R() * 1.5), q = s + k * .8; this.track.pos(q, x, this.track.surface(q, x), m.position); m.scale.setScalar(1.1 + R() * .5); m.userData = { s: q, x, p: R() * 6, y: m.position.y }; G.add(m); this.watch.push(m); } }
+    this.watch = []; const wm = this.def.theme === 'safari' ? A.meerkat : this.theme.snow && !this.def.flat ? () => { const m = new THREE.Mesh(this.bpG ||= P2.birdPenguinGeo(), this.env.vc); m.castShadow = true; return m; } : null; if (wm) for (let s = 50; s < Math.min(this.def.finish, this.def.length - 20); s += 62 + R() * 50) { if (this.track.inTunnel(s) || this.track.gapAt(s) || this.track.tube(s) > 0) continue; for (let k = 0; k < 2 + R() * 2; k++) { const m = wm(), x = (R() < .5 ? -1 : 1) * (8.8 + R() * 1.5), q = s + k * .8; this.track.pos(q, x, this.track.surface(q, x), m.position); m.scale.setScalar(1.1 + R() * .5); m.userData = { s: q, x, p: R() * 6, y: m.position.y }; G.add(m); this.watch.push(m); } }
     // Vogelschwarm
-    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.35, 0, 0, .35, -1.3, 0, .1, 0, 0, -.35, 1.3, 0, .1, 0, 0, .35], 3)); this.birds = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ color: this.def.theme === 'safari' ? '#4a2c26' : '#4a5a74', side: 2 }), 14); this.birds.frustumCulled = false; G.add(this.birds);
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.35, 0, 0, .35, -1.3, 0, .1, 0, 0, -.35, 1.3, 0, .1, 0, 0, .35], 3)); this.birds = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ color: this.def.theme === 'under' ? '#0a0f14' : this.theme.snow ? '#4a5a74' : '#3a2420', side: 2 }), 14); this.birds.frustumCulled = false; G.add(this.birds);
   }
   makeObstacle(o) {
     const S = (g, m = this.env.vc) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; return q; };
     this.geo ||= {}; const N = (k, f) => this.geo[k] ||= f();
     switch (o.t) {
-      case 'rock': { const m = S(N('rock' + o.id % 3, () => P.rockGeo(1 + o.id % 3))), r = (o.r || 1); m.scale.set(r * 1.08, r * 1.12, r * 1.08); m.userData.ry = o.id * 1.7; return { g: m }; }
+      case 'dropRock': case 'bomb': case 'rock': { const T = this.theme, key = this.def.theme + (this.def.look || ''), m = S(N('rock' + key + o.id % 3, () => P.rockGeo(1 + o.id % 3, T.rock[0], T.rock[1], T.snow))), r = (o.r || 1); m.scale.set(r * 1.08, r * 1.12, r * 1.08); m.userData.ry = o.id * 1.7; if (o.t === 'bomb') { const h = new THREE.Mesh(N('halo', () => new THREE.SphereGeometry(1.08, 12, 9)), this.fireM()); h.position.y = .5; m.add(h); return { g: m, fall: true, halo: h }; } return { g: m, fall: !!o.drop }; }
       case 'mound': return { g: S(N('mound', P.moundGeo)) };
       case 'spire': return { g: S(N('spire', P.spireGeo)) };
       case 'log': return { g: S(N('log' + o.w, () => P.logGeo(o.w))) };
       case 'weed': { const g = new THREE.Group(), m = S(N('weed', P.weedGeo)); m.position.y = .82; g.add(m); return { g, roll: m }; }
-      case 'zebra': return A.zebra(); case 'giraffe': return A.giraffe(); case 'elephant': return A.elephant(1); case 'calf': return A.elephant(.46);
+      case 'shard': return { g: S(N('shard' + o.id % 2, () => P2.shardGeo(1 + o.id % 2))) };
+      case 'icicleDrop': return { g: S(N('icic', P2.icicleGeo)), fall: true };
+      case 'snowball': case 'boulder': { const g = new THREE.Group(), m = S(N(o.t, () => P2.ballGeo(o.t === 'snowball'))); m.position.y = 1.05; g.add(m); return { g, roll: m, R: 1.05 }; }
+      case 'drift': case 'lion': case 'sofa': case 'crates': case 'pipelow': case 'rubble': case 'barrier': case 'icicles': case 'beam': case 'table': case 'pipebar': return { g: S(N(o.t + o.w, () => P2[o.t + 'Geo'](o.w))) };
+      case 'chimney': case 'tank': case 'cabinet': case 'plant': case 'snowman': case 'barrel': case 'valve': case 'pillar': case 'idol': return { g: S(N(o.t, P2[o.t + 'Geo'])) };
+      case 'mushroom': return { g: S(N('mush' + o.id % 3, () => P2.mushroomGeo(o.id % 3)), this.mushM ||= new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#3a8f8a', emissiveIntensity: .35 })) };
+      case 'car': return { g: S(N('car' + o.id % 3, () => P2.carGeo(['#e2a13a', '#c4452f', '#3f7fbf'][o.id % 3]))), face: true };
+      case 'crack': { const g = new THREE.Group(); g.add(S(N('crk' + o.w, () => P2.crackGeo(o.w)))); const m = new THREE.Mesh(N('glow' + o.w, () => P2.glowStrip(o.w, 1.5)), this.env.liquid('lava')); g.add(m); return { g }; }
+      case 'geyser': { const g = new THREE.Group(); g.add(S(N('ventg', P2.ventGeo))); const f = new THREE.Mesh(N('flame', P2.flameGeo), this.fireM()); g.add(f); return { g, flame: f }; }
+      case 'whirl': { const m = new THREE.Mesh(N('whirl', () => new THREE.CircleGeometry(1.75, 28).rotateX(-Math.PI / 2)), this.whirlM ||= new THREE.MeshBasicMaterial({ map: P2.whirlTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })), g = new THREE.Group(); m.position.y = .08; g.add(m); const r = S(N('whr', () => P2.rubbleRing())); g.add(r); return { g, spin: m }; }
+      case 'ring': return this.makeRing(o);
+      case 'gnu': return A.gnu(); case 'zebra': return A.zebra(); case 'giraffe': return A.giraffe(); case 'elephant': return A.elephant(1); case 'calf': return A.elephant(.46);
     }
+  }
+  fireM() { return this.fireMat ||= new THREE.MeshBasicMaterial({ vertexColors: false, color: '#ff7a1c', transparent: true, opacity: .62, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); }
+  /** Schott in der Röhre: Scheibe mit Öffnung, dreht sich um die Röhrenachse */
+  makeRing(o) {
+    const k = this.track.tube(o.s), R = 1 / k, a0 = o.open / 2 / R, n = 40, pos = [], clr = [], idx = [], inR = .9, C = [[.95, .62, .1], [.12, .14, .18]];
+    for (const z of [-.18, .18]) for (let i = 0; i <= n; i++) { const a = a0 + (6.2832 - 2 * a0) * i / n; for (const r of [inR, R + .1]) { pos.push(Math.sin(a) * r, R - Math.cos(a) * r, z); clr.push(...C[Math.floor(i / 2) % 2].map((c) => c * (r < 2 ? .5 : 1))); } }
+    const W = (n + 1) * 2; for (const f of [0, 1]) for (let i = 0; i < n; i++) { const p = f * W + i * 2; f ? idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3) : idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
+    for (const i of [0, n]) { const p = i * 2; idx.push(p, p + 1, p + W, p + 1, p + W + 1, p + W); } for (let i = 0; i < n; i++) { const p = i * 2; idx.push(p, p + 2, p + W, p + 2, p + W + 2, p + W); }
+    let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(clr, 3)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, this.ringM ||= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#7a4a10', emissiveIntensity: .35 })), q = new THREE.Group(), piv = new THREE.Group(); m.position.y = -R; piv.position.y = R; piv.add(m); q.add(piv); m.castShadow = true; return { g: q, ring: piv, R };
   }
   /** setzt ein Objekt auf die Strecke; dir=±1 dreht Tiere quer zur Bahn */
   put(g, s, x, h, ry = 0) { const t = this.track; t.pos(s, x, t.surface(s, x) + h, g.position); g.quaternion.setFromEuler(E.set(0, -t.theta(s), 0, 'YXZ')); Q.setFromAxisAngle(t1.set(0, 0, 1), t.rollAt(s, x)); g.quaternion.multiply(Q); if (ry) { Q.setFromAxisAngle(UP, ry); g.quaternion.multiply(Q); } }
   place(dt) {
     const sim = this.sim, t = this.t, s = sim.s, trk = this.track;
     for (const v of this.obs) {
-      if (!v) continue; const o = v.o, near = o.s0 > s - 14 && o.s0 < s + (v.update ? 170 : 230) && !o.dead; v.g.visible = near; if (!near) continue;
-      const d = o.dir || (o.v < 0 ? -1 : 1), animal = v.update; this.put(v.g, o.s, o.x, 0, animal ? (d < 0 ? Math.PI : 0) : v.g.userData.ry || 0);
+      if (!v) continue; const o = v.o, near = o.s > s - 14 && o.s < s + (v.update ? 170 : 230) && !o.dead; v.g.visible = near; if (!near) continue;
+      const d = o.dir || (o.v < 0 ? -1 : 1), animal = v.update; this.put(v.g, o.s, v.ring ? 0 : o.x, o.drop ? o.y : 0, animal || v.face ? (d < 0 ? Math.PI : 0) : v.g.userData.ry || 0);
+      if (v.ring) { v.ring.rotation.z = o.x / v.R; if (o.s < s - .4) v.g.visible = false; }   // hinter dem Pinguin würde es die Kamera verdecken
+      if (o.drop) { v.g.visible = o.time > 0 || o.s0 - s < 75; if (!o.landed && o.y <= 0 && o.time > 0) { o.landed = true; if (dt) this.onEvent('thud', o); } if (v.halo) v.halo.scale.set(1, o.y > 0 ? 1.35 : .8 + Math.sin(t * 9) * .1, 1); }
+      if (v.flame) { const k = smooth((62 - (o.s - s)) / 26); v.flame.scale.set(.75 + k * .35 + Math.sin(t * 17 + o.id) * .1, Math.max(.06, k * (.92 + Math.sin(t * 23 + o.id * 3) * .1)), .75 + k * .35); v.flame.rotation.y = t * 3; }
+      if (v.spin) v.spin.rotation.y = -t * 3;
       if (o.t === 'giraffe') { const w = trk.rollAt(o.s, 0); trk.pos(o.s, o.x, trk.surface(o.s, 0) + o.x * Math.tan(w), v.g.position); v.g.quaternion.setFromEuler(E.set(0, -trk.theta(o.s), w, 'YXZ')); if (d < 0) { Q.setFromAxisAngle(UP, Math.PI); v.g.quaternion.multiply(Q); } }   // Hals bleibt parallel zur geneigten Bahn
+      if (!animal && o.s < s - 2.2 && Math.abs(o.x - sim.x) < 2.6 && sim.state === 'run') v.g.visible = false;   // nichts darf die Kamera verdecken
       const moving = o.time > 0; if (v.update) v.update(t + o.id, moving);
-      if (v.roll) { v.roll.rotation.z = -o.x * 1.2; v.roll.position.y = .82 + Math.abs(Math.sin(o.x * 1.1)) * .28; }
+      if (v.roll) { if (v.R) { if (o.vs) v.roll.rotation.x = -(o.s - o.s0) / v.R; else v.roll.rotation.z = -o.x / v.R; } else { v.roll.rotation.z = -o.x * 1.2; v.roll.position.y = .82 + Math.abs(Math.sin(o.x * 1.1)) * .28; } }
     }
     if (this.coinM) {
       let ch = true, n = 0; sim.coins.forEach((c, i) => {
@@ -142,19 +170,19 @@ export class Stage {
     for (const m of this.watch) { const d = m.userData.s - s; m.visible = d > -10 && d < 75; if (m.visible) { const k = smooth((40 - Math.abs(d)) / 12); m.position.y = m.userData.y - .55 * (1 - k) * m.scale.x; trk.pos(s, sim.x, 0, t1); m.rotation.y = Math.atan2(-(t1.z - m.position.z), t1.x - m.position.x) + Math.sin(t * 3 + m.userData.p) * .15; } }
     // Pinguin
     const root = this.penguin.root, h = sim.y; trk.pos(s, sim.x, h + trk.tube(s) * .6, root.position);
-    const e = .6, sl = -trk.slope(s) + (sim.grounded && !trk.gapAt(s) && !trk.gapAt(s + e) ? clamp((trk.floor(s + e, sim.x) - trk.floor(s - e, sim.x)) / (2 * e), -.8, .8) : 0), dead = sim.state === 'crash' || sim.state === 'fall';
+    const e = .6, sl = -trk.slope(s) + (sim.grounded && !trk.hole(s, sim.x) && !trk.hole(s + e, sim.x) && !trk.hole(s - e, sim.x) ? clamp((trk.floor(s + e, sim.x) - trk.floor(s - e, sim.x)) / (2 * e), -.8, .8) : 0), dead = sim.state === 'crash' || sim.state === 'fall';
     this.pitch = damp(this.pitch || 0, Math.atan(sl), 14, dt || 1); this.roll = damp(this.roll || 0, trk.rollAt(s, sim.x), 14, dt || 1);
     root.quaternion.setFromEuler(E.set(this.pitch, -trk.theta(s) - clamp(sim.vx * .02, -.3, .3), this.roll, 'YXZ'));
     if (sim.state === 'fall') root.rotateX(-sim.deadTime * 2.5);
     root.visible = !(sim.invul > 0 && !dead && s > 1 && Math.sin(t * 40) > .3 && sim.state === 'run');
     this.penguin.update(dt, t, { state: sim.state, lean: sim.lean, vy: sim.vy, grounded: sim.grounded, duck: sim.duck > 0, speed: sim.speed, deadTime: sim.deadTime || 0, winTime: this.winT || 0, shield: sim.power.shield, wave: this.menu, look: this.menuLook });
-    const f = trk.gapAt(s) ? null : trk.floor(s, sim.x), air = f === null ? 9 : h - f; this.blob.visible = f !== null && air > -.3; if (f !== null) { trk.pos(s, sim.x, f + .04, this.blob.position); this.blob.quaternion.setFromEuler(E.set(Math.atan(sl), -trk.theta(s), this.roll, 'YXZ')); this.blob.scale.setScalar(clamp(1 - air * .12, .35, 1)); this.blob.material.opacity = this.sun.castShadow ? .55 : 1; }
+    const f = trk.hole(s, sim.x) ? null : trk.floor(s, sim.x), air = f === null ? 9 : h - f; this.blob.visible = f !== null && air > -.3; if (f !== null) { trk.pos(s, sim.x, f + .04, this.blob.position); this.blob.quaternion.setFromEuler(E.set(Math.atan(sl), -trk.theta(s), this.roll, 'YXZ')); this.blob.scale.setScalar(clamp(1 - air * .12, .35, 1)); this.blob.material.opacity = this.sun.castShadow ? .55 : 1; }
     // Spur
     if (dt && sim.grounded && !dead && !trk.gapAt(s) && !trk.rampAt(s, sim.x)) { const l = this.trailPts[0]; if (!l || Math.abs(l.s - s) > .5) this.trailPts.unshift({ s, x: sim.x }); } else if (dt && !dead) this.trailPts.unshift(null);
     if (this.trailPts.length > this.trailN) this.trailPts.length = this.trailN;
     let last = null; for (let i = 0; i < this.trailN; i++) { const p = this.trailPts[i]; if (p) for (const k of [0, 1]) { const X = p.x + (k ? .42 : -.42); trk.pos(p.s, X, trk.surface(p.s, X) + .035, t1); this.trailP.set([t1.x, t1.y, t1.z], i * 6 + k * 3); last = t1; } else { const j = Math.max(0, i - 1) * 6; const a = this.trailP; for (let q = 0; q < 6; q++) a[i * 6 + q] = a[j + (q % 3)]; } } this.trailG.attributes.position.needsUpdate = true;
     // Vögel
-    trk.pos(s, 0, 0, t1); for (let i = 0; i < 14; i++) { const a = t * .06 + i * .02 + 4.4, r = 95; t2.set(t1.x + Math.cos(a) * r + Math.abs(i - 7) * 2.2, t1.y + 30 + Math.sin(t + i) * .8, t1.z + Math.sin(a) * r + (i - 7) * 2.4); Q.setFromAxisAngle(UP, -a); M.compose(t2, Q, t3.set(1.1, 1, 1.1)); const f = Math.sin(t * 6 + i * 1.7) * .5; M.elements[0] *= Math.cos(f); this.birds.setMatrixAt(i, M); } this.birds.instanceMatrix.needsUpdate = true;
+    trk.pos(s, 0, 0, t1); for (let i = 0; i < 14; i++) { const a = t * .06 + i * .02 + 4.4, r = this.def.theme === 'under' ? 40 : 95; t2.set(t1.x + Math.cos(a) * r + Math.abs(i - 7) * 2.2, t1.y + (this.def.theme === 'under' ? 9 : 30) + Math.sin(t + i) * .8, t1.z + Math.sin(a) * r + (i - 7) * 2.4); Q.setFromAxisAngle(UP, -a); M.compose(t2, Q, t3.set(1.1, 1, 1.1)); const f = Math.sin(t * 6 + i * 1.7) * .5; M.elements[0] *= Math.cos(f); this.birds.setMatrixAt(i, M); } this.birds.instanceMatrix.needsUpdate = true;
   }
   snapCam() { this.camPos = null; this.updateCam(1); }
   updateCam(dt) {
@@ -179,20 +207,24 @@ export class Stage {
     this.cam.lookAt(this.camLook); const fov = (this.portrait ? 72 : 60) + clamp((sim.speed - 16) * .85, 0, 17); if (Math.abs(this.cam.fov - fov) > .05) { this.cam.fov = damp(this.cam.fov, fov, 4, dt); this.cam.updateProjectionMatrix(); }
   }
   light(dt) {
-    const trk = this.track, s = this.sim.s; let k = 0; for (const t of trk.tunnels) k = Math.max(k, smooth((s - t.from + 3) / 9) * smooth((t.to - 3 - s) / 9)); this.dark = k;
-    const T = this.theme; this.sun.intensity = T.sunI * (1 - k * .96); this.hemi.intensity = T.hemi[2] * (1 + k * .75); if (k !== this.lastK) { this.lastK = k; this.hemi.color.set(T.hemi[0]).lerp(t2c.set('#f2d4bb'), k); this.hemi.groundColor.set(T.hemi[1]).lerp(t2c.set('#d8b090'), k); }
+    const trk = this.track, s = this.sim.s; let k = 0, z = null; for (const t of this.env.darks) { const q = smooth((s - t.from + 3) / 8) * smooth((t.to - 2 - s) / 8); if (q >= k && q > 0) { k = q; z = t; } } this.dark = k; if (z) this.dz = z; z = this.dz;
+    const T = this.theme; this.sun.intensity = T.sunI * (1 - k * .96); this.hemi.intensity = lerp(T.hemi[2], (z?.I || 1.7) * 2.3, k); if (k !== this.lastK || z !== this.lastZ) { this.lastK = k; this.lastZ = z; this.hemi.color.set(T.hemi[0]).lerp(t2c.set(z?.sky || '#fff'), k); this.hemi.groundColor.set(T.hemi[1]).lerp(t2c.set(z?.ground || '#aaa'), k); }
     if (this.sun.castShadow) { trk.pos(s + 13, 0, 0, t1); this.sun.target.position.copy(t1); const step = 52 / 1024; t1.set(Math.round(t1.x / step) * step, t1.y, Math.round(t1.z / step) * step); this.sun.position.copy(t1).addScaledVector(this.env.sunDir, 60); } else { this.sun.position.copy(this.env.sunDir).multiplyScalar(60); this.sun.target.position.set(0, 0, 0); } this.sun.target.updateMatrixWorld();
   }
   ambient(dt) {
-    const sim = this.sim, trk = this.track, s = sim.s, fx = this.fx, safari = this.def.theme === 'safari', c = safari ? [.93, .68, .42] : [.95, .98, 1];
+    const sim = this.sim, trk = this.track, s = sim.s, fx = this.fx, T = this.theme, c = T.dust, safari = !T.snow;
     trk.pos(s, sim.x, sim.y, t1); const th = trk.theta(s), fwd = [Math.sin(th), -Math.cos(th)], rt = [Math.cos(th), Math.sin(th)], v = sim.speed;
     if (sim.grounded && sim.state === 'run' && !trk.rampAt(s, sim.x)) { this.dustT = (this.dustT || 0) + dt * (12 + v * .9 + Math.abs(sim.vx) * 5); while (this.dustT > 1) { this.dustT--; const sd = Math.random() < .5 ? -1 : 1, sl = -Math.sign(sim.vx) * Math.min(Math.abs(sim.vx) * .5, 5); fx.add(t1.x + rt[0] * sd * .6 - fwd[0] * .5, t1.y + .1, t1.z + rt[1] * sd * .6 - fwd[1] * .5, fwd[0] * v * .35 + rt[0] * (sd * 1.4 + sl), .8 + Math.random() * 1.5, fwd[1] * v * .35 + rt[1] * (sd * 1.4 + sl), .5 + Math.random() * .5, .22, 1.05, ...c, safari ? .3 : .5, safari ? .5 : 4, 2.2); } }
     // schwebende Pollen / Schneeflocken
-    this.airT = (this.airT || 0) + dt * (safari ? 22 : 90); while (this.airT > 1) { this.airT--; const d = this.menu ? 1 + Math.random() * 16 : 8 + Math.random() * 40, x = (Math.random() - .5) * (this.menu ? 18 : 36); trk.pos(clamp(s + d * (this.menu && Math.random() < .3 ? -1 : 1), 0, trk.length - 1), x, .5 + Math.random() * (safari ? 7 : 9), t2); safari ? fx.add(t2.x, t2.y, t2.z, 1.2, .2, .6, 1.6, .05, .05, 1, .86, .55, .75, 0, 0) : fx.add(t2.x, t2.y, t2.z, .7, -1.1, .5, 3.2, .07, .07, 1, 1, 1, .95, 0, 0); }
+    const air = this.dark > .5 ? 'none' : T.air; this.airT = (this.airT || 0) + dt * ({ pollen: 22, snow: 90, snowlight: 60, storm: 170, ember: 34, emberstorm: 80, spores: 26, none: 0 }[air]); while (this.airT > 1) { this.airT--; const d = this.menu ? 1 + Math.random() * 16 : 8 + Math.random() * 40, x = (Math.random() - .5) * (this.menu ? 18 : 36); trk.pos(clamp(s + d * (this.menu && Math.random() < .3 ? -1 : 1), 0, trk.length - 1), x, .5 + Math.random() * (safari ? 7 : 9), t2); if (air === 'ember' || air === 'emberstorm') { Math.random() < .5 ? fx.add(t2.x, t2.y, t2.z, .8, 1.2, .4, 2, .07, .03, 2, .55, .12, .95, -.4, .2) : fx.add(t2.x, t2.y + 3, t2.z, .6, -.9, .4, 2.4, .08, .08, .3, .28, .28, .7, 0, 0); continue; } if (air === 'spores') { fx.add(t2.x, t2.y, t2.z, .2, .25, .1, 2.4, .06, .03, .45, 1, .9, .6, 0, 0); continue; }
+      safari ? fx.add(t2.x, t2.y, t2.z, 1.2, .2, .6, 1.6, .05, .05, 1, .86, .55, .75, 0, 0) : fx.add(t2.x, t2.y, t2.z, air === 'storm' ? 9 : .7, air === 'storm' ? -2.5 : -1.1, .5, air === 'storm' ? 1.3 : 3.2, .07, .07, 1, 1, 1, .95, 0, 0); }
+    // Lawine / Ausbruch: Bodenbeben und Wolken neben der Bahn
+    const zn = trk.zoneAt(s); if (zn?.k === 'chase' && sim.state === 'run') { this.shake = Math.max(this.shake, .24); this.chT = (this.chT || 0) + dt * 26; while (this.chT > 1) { this.chT--; const sd = Math.random() < .5 ? -1 : 1; trk.pos(Math.min(s + 6 + Math.random() * 34, trk.length - 1), sd * (8 + Math.random() * 8), 1 + Math.random() * 3, t2); T.snow ? fx.add(t2.x, t2.y, t2.z, fwd[0] * v * .7 - rt[0] * sd * 2, 1, fwd[1] * v * .7 - rt[1] * sd * 2, 1.1, 1.2, 3.6, 1, 1, 1, .5, 0, .6) : fx.add(t2.x, t2.y, t2.z, 0, 3, 0, 1.1, .8, 2.6, .9, .3, .08, .32, 0, .6); } }
     if (v > 24 && sim.state === 'run') { this.lineT = (this.lineT || 0) + dt * (v - 22) * 2; while (this.lineT > 1) { this.lineT--; trk.pos(Math.min(s + 22, trk.length - 1), (Math.random() < .5 ? -1 : 1) * (3 + Math.random() * 6), .4 + Math.random() * 4.5, t2); fx.add(t2.x, t2.y, t2.z, -fwd[0] * 16, 0, -fwd[1] * 16, .6, .09, .09, 1, .95, .8, .5, 0, 0); } }
   }
   onEvent(e, a) {
-    const fx = this.fx, p = this.penguin.root.position, safari = this.def.theme === 'safari', dust = safari ? [.93, .68, .42] : [1, 1, 1];
+    const fx = this.fx, p = this.penguin.root.position, dust = this.theme.dust;
+    if (e === 'thud') { this.track.pos(a.s, a.x, .2, t3); fx.burst(t3, 16, 5, a.t === 'bomb' ? [1, .5, .15] : dust, { life: .6, s0: .35, s1: 1.1, a: .55, grav: 2, drag: 2.5 }); this.shake = Math.max(this.shake, .45); this.thud?.(a); }
     if (e === 'coin' || e === 'item') { const it = a; this.track.pos(it.s, it.x, this.track.surface(it.s, it.x) + it.h, t3); fx.burst(t3, e === 'coin' ? 7 : 26, e === 'coin' ? 3.5 : 7, it.t === 'diamond' ? [.4, .85, 1] : [1, .82, .25], { life: .45, s0: .22, grav: 6, vx: 0 }); const th = this.track.theta(it.s), v = this.sim.speed * .8; for (let i = 0; i < (e === 'coin' ? 7 : 26); i++) { const q = fx.p[(fx.i - i + fx.max) % fx.max]; q.vx += Math.sin(th) * v; q.vz -= Math.cos(th) * v; } }
     if (e === 'land') { this.penguin.land(a.hard); if (a.hard > 7) { fx.burst(p, 20, 5, dust, { life: .7, s0: .4, s1: 1.4, a: .45, grav: 1, drag: 3 }); this.shake = Math.min(1, a.hard * .045); } }
     if (e === 'die') { this.shake = 1.1; if (a.kind === 'crash') { fx.burst(p, 34, 8, dust, { life: .9, s0: .5, s1: 1.6, a: .55, grav: 2, drag: 3 }); fx.burst(p, 16, 9, [1, .9, .3], { life: .8, s0: .3, up: 1 }); } }

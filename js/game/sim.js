@@ -1,13 +1,13 @@
 // Spiellogik und Fahrphysik – komplett ohne Grafik. Grafik und Ton hören über `emit` zu.
 import { PHYS as P, SCORE, DIFFS } from '../config.js';
 import { clamp, damp } from '../util.js';
-import { hits, makeColliders, triggerDist } from './colliders.js';
+import { hits, makeColliders, triggerDist, oscX } from './colliders.js';
 
 export function expandCoins(def) {
   const out = [];
   for (const c of def.coins) for (let i = 0; i < c.n; i++) {
     const t = c.n > 1 ? i / (c.n - 1) : 0, gap = c.gap || 2.6;
-    out.push({ s: c.s + i * gap, x: c.x + ((c.x2 ?? c.x) - c.x) * t, h: 0.75 + (c.base || 0) * (1 - t) + (c.arc ? 4 * t * (1 - t) * (c.arc - (c.base || 0) * 0.5) : 0), taken: false });
+    out.push({ s: c.s + i * gap, x: c.x + ((c.x2 ?? c.x) - c.x) * t, h: (c.low ? 0.45 : 0.75) + (c.base || 0) * (1 - t) + (c.arc ? 4 * t * (1 - t) * (c.arc - (c.base || 0) * 0.5) : 0), taken: false });
   }
   return out;
 }
@@ -18,7 +18,7 @@ export class Sim {
     this.track = track; this.def = def; this.emit = emit;
     this.coins = expandCoins(def);
     this.items = def.items.map((i) => ({ ...i, taken: false }));
-    this.obstacles = def.obstacles.map((o, id) => { const cs = makeColliders(o); return { ...o, id, k: level.speed, x0: o.x, s0: o.s, time: 0, cols: cs, rel: cs.map((c) => [c.s - o.s, c.x - o.x]), passed: false, dead: false }; });
+    this.obstacles = def.obstacles.map((o, id) => { const cs = makeColliders(o); return { ...o, id, k: level.speed, x0: o.x, s0: o.s, time: 0, cols: cs, rel: cs.map((c) => [c.s - o.s, c.x - o.x, c.y0]), y: o.drop || 0, passed: false, dead: false }; });
     this.score = 0; this.coinCount = 0; this.stars = 0; this.diamonds = 0; this.chest = false;
     this.time = 0; this.crashes = 0; this.streak = 0; this.checkpoint = 0; this.power = { magnet: 0, double: 0, shield: false };
     this.reset(0);
@@ -32,7 +32,7 @@ export class Sim {
   resume() {
     this.lives = this.level.lives;
     const s = this.checkpoint;
-    for (const o of this.obstacles) if (o.s0 > s) { o.x = o.x0; o.time = 0; o.passed = false; o.dead = false; this.place(o); }
+    for (const o of this.obstacles) if (o.s0 > s) { o.x = o.x0; o.s = o.s0; o.y = o.drop || 0; o.time = 0; o.passed = false; o.dead = false; this.place(o); }
     this.streak = 0; this.power = { magnet: 0, double: 0, shield: false };
     this.reset(s);
   }
@@ -40,11 +40,11 @@ export class Sim {
   /** dx in Metern (Finger), hold -1..1 (Tasten / Steuerflächen) */
   moveBy(dx) { this.tx += dx; }
   jump() { this.jumpBuf = 0.14; }
-  crouch() { this.duck = P.duckTime; if (!this.grounded) this.vy = Math.min(this.vy, -9); this.emit('duck'); }
-  place(o) { for (let i = 0; i < o.cols.length; i++) { o.cols[i].s = o.s + o.rel[i][0]; o.cols[i].x = o.x + o.rel[i][1]; } }
+  crouch() { this.duck = P.duckTime; if (!this.grounded) this.vy = Math.min(this.vy, -16); this.emit('duck'); }
+  place(o) { for (let i = 0; i < o.cols.length; i++) { o.cols[i].s = o.s + o.rel[i][0]; o.cols[i].x = o.x + o.rel[i][1]; if (o.drop) { o.cols[i].y0 = o.rel[i][2] + o.y; o.cols[i].y1 = o.rel[i][2] + 1 + o.y + 1.45; } } }
 
   step(dt) {
-    const T = this.track, st = this.state;
+    const T = this.track, st = this.state; this.clock = (this.clock || 0) + dt; T.clock = this.clock;
     if (st === 'crash' || st === 'fall') { this.stepDead(dt); return; }
     this.time += st === 'run' ? dt : 0;
     const s0 = this.s, prog = clamp(this.s / this.def.finish, 0, 1), [v0, v1] = this.def.speed;
@@ -55,11 +55,11 @@ export class Sim {
     this.s += this.speed * dt;
 
     // Lenken: der Pinguin folgt weich der Zielposition des Fingers
-    const lim = T.tube(this.s) > 0.1 ? 8 : T.half + 1.3;
+    const lim = T.tube(this.s) > 0.1 ? 8 : T.halfAt(this.s) + 1.3;
     this.tx += this.steer * 11 * dt;
     if (this.grounded) this.tx -= T.kappa(this.s) * this.speed * this.speed * 0.16 * dt;          // Fliehkraft
     if (T.tube(this.s) > 0.05) this.tx -= Math.sin(this.tx * T.tube(this.s)) * 2.4 * dt;             // rutscht von der Wand
-    else if (Math.abs(this.tx) > T.half - 0.2) this.tx -= Math.sign(this.tx) * 3.2 * dt;           // Böschung schiebt zurück
+    else if (Math.abs(this.tx) > T.halfAt(this.s) - 0.2) this.tx -= Math.sign(this.tx) * 3.2 * dt;           // Böschung schiebt zurück
     if (Math.abs(this.tx) > lim) { this.tx = clamp(this.tx, -lim, lim); if (this.bumped <= 0 && Math.abs(this.x) > lim - 0.4) { this.emit('edge'); this.bumped = 0.5; } }
     this.bumped -= dt;
     const wv = clamp((this.tx - this.x) * P.steerRate, -P.lateralMax, P.lateralMax);
@@ -86,7 +86,7 @@ export class Sim {
         const hard = -this.vy; this.y = fl; this.grounded = true; this.vy = 0; this.emit('land', { hard, air: this.air });
         if (this.launch) { if (this.launch.centered && this.air > 0.45) { this.add(SCORE.perfect, 'Perfekter Sprung'); this.emit('perfect'); } this.launch = null; }
       }
-      if (T.gapAt(this.s) && this.y < -2.5) return this.die('fall');
+      if (T.hole(this.s, this.x) && this.y < -2.5) return this.die('fall');
     }
 
     this.moveObstacles(dt);
@@ -95,15 +95,19 @@ export class Sim {
 
   moveObstacles(dt) {
     for (const o of this.obstacles) {
-      if (!o.v || o.s0 - this.s > triggerDist(o) || this.s - o.s0 > 40) continue;
-      o.time += dt; o.x += o.v * dt; this.place(o);
+      if (this.s - o.s > 40 || o.s0 - this.s > 200) continue;
+      if (o.amp) { o.x = oscX(o, this.clock); this.place(o); continue; }
+      if (!(o.v || o.vs || o.drop) || (!o.time && o.s0 - this.s > triggerDist(o))) continue;
+      o.time += dt; if (o.v) o.x += o.v * dt; if (o.vs && o.s - o.s0 < 28) o.s += o.vs * dt * o.k; if (o.drop) o.y = Math.max(0, o.drop - 15 * o.time * o.time); this.place(o);
     }
   }
   collide() {
+    // Strudel ziehen sanft an
+    for (const o of this.obstacles) if (o.t === 'whirl' && Math.abs(o.s - this.s) < 7 && this.grounded) this.tx += clamp(o.x - this.tx, -1, 1) * 0.025;
     if (this.invul > 0) return;
-    const h = this.duck > 0 ? P.duckHeight : P.height, base = this.y - this.track.ground(this.s, this.x);
+    const h = this.duck > 0 ? P.duckHeight : P.height, base = this.y - (this.track.hole(this.s, this.x) ? 0 : this.track.surface(this.s, this.x));
     for (const o of this.obstacles) {
-      if (o.dead || Math.abs(o.s0 - this.s) > 4) continue;
+      if (o.dead || Math.abs(o.s - this.s) > 4) continue;
       for (const c of o.cols) if (hits(c, this.s, this.x, base, P.radius, h)) {
         if (this.power.shield) { this.power.shield = false; o.dead = true; this.invul = 0.8; this.emit('shieldbreak', o); return; }
         o.hit = true; this.die('crash', o); return;
@@ -111,7 +115,7 @@ export class Sim {
     }
   }
   progress(s0) {
-    for (const o of this.obstacles) if (!o.passed && this.s > o.s0 + 1.6) {
+    for (const o of this.obstacles) if (!o.passed && this.s > o.s + 1.6) {
       o.passed = true; if (o.dead) continue;
       this.streak++;
       let near = false;
@@ -128,7 +132,7 @@ export class Sim {
   }
   collect(dt) {
     const mag = this.power.magnet > 0; this.power.magnet -= dt; this.power.double -= dt;
-    const base = this.y - this.track.ground(this.s, this.x);
+    const base = this.y - (this.track.hole(this.s, this.x) ? 0 : this.track.surface(this.s, this.x));
     for (const c of this.coins) {
       if (c.taken) continue; const ds = c.s - this.s; if (ds < -3 || ds > 12) continue;
       if (mag && ds < 11 && ds > -2) { c.x = damp(c.x, this.x, 9, dt); c.h = damp(c.h, base + 0.7, 9, dt); }
@@ -176,7 +180,7 @@ export class Sim {
     this.state = 'finish'; this.tx = 0;
     const total = this.coins.length;
     this.bonuses = [];
-    if (this.coinCount >= total * 0.9) { this.score += SCORE.allCoins; this.bonuses.push(['90 % der Münzen', SCORE.allCoins]); }
+    if (this.coinCount >= total * 0.8) { this.score += SCORE.allCoins; this.bonuses.push(['80 % der Münzen', SCORE.allCoins]); }
     if (!this.crashes) { this.score += SCORE.clean; this.bonuses.push(['Ohne Zusammenstoß', SCORE.clean]); }
     const tb = Math.max(0, Math.round((this.def.finish / 17 - this.time) * 20 * this.level.mult)); if (tb) { this.score += tb; this.bonuses.push(['Zeitbonus', tb]); }
     this.emit('finish');

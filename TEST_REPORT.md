@@ -1,13 +1,14 @@
-# Testbericht – Version 0.3.0 (30.12.2026)
+# Testbericht – Version 0.4.0 (30.12.2026)
 
-## Automatisch getestet (Node, ohne Grafik) – 13 von 13 bestanden
-Testfahrer erreicht auf allen drei Stufen das Ziel (81 / 74 / 66 s) · beide Checkpoints · beide Schluchten auf ganzer Breite und in jedem Tempo, auch nach einem verlorenen Leben · 3/2/1 Leben bis zum Game Over · Weiterfahrt nach Lebensverlust von 40 Stellen je Stufe · kein Durchfahren bei 80 m/s · Ducken unter der Giraffe · Schutzblase · Münzen liegen nicht in Felsen.
+## Automatisch getestet (Node, ohne Grafik) – 111 von 111 bestanden
+Der Testfahrer schafft alle 15 Level auf allen drei Stufen ohne Zusammenstoß (52–84 s je Fahrt) und ab jedem Checkpoint · Schluchten auf ganzer Breite · Leben · Weiterfahrt nach Lebensverlust (alle Level, rund 2100 Stellen) · kein Durchfahren von Hindernissen · Extras liegen nicht in Hindernissen.
 
-## Im Browser getestet (Chromium, Software-Grafik) – 17 von 17 bestanden
-Menüs, Schwierigkeitswahl, Touch, Pause, Game Over, Lebensverlust, komplettes Level, Speichern, Hochformat, Offline-Start samt Level ohne Internet, keine Konsolenfehler.
-**Trefferzonen:** 2282 Situationen verglichen, 0 unsichtbare Treffer (Version 0.1.0: 195).
+## Im Browser getestet (Chromium, Software-Grafik)
+18 von 18 Schritten bestanden: Menüs, Touch, Pause, Leben, komplettes Level, Speichern, Hochformat, alle 15 Level laden und starten, Offline-Start, keine Konsolenfehler.
+**Trefferzonen:** rund 30 000 Situationen in allen 15 Leveln verglichen, 0 unsichtbare Treffer.
+Bilder von über 40 Stellen angesehen; nicht jede Stelle jeder Strecke.
 
 ## Tatsächlich auf dem iPad getestet (iPad 6, iPadOS 17.7.11, durch den Nutzer)
 * 0.1.0: Start, Menü, Einstellungen und Level laufen. 34 Bilder/s in den Einstellungen bei Schärfe 0,80. Unsichtbare Hindernisse gemeldet.
 * 0.2.0: läuft; 44–47 Bilder/s während der Fahrt bei Schärfe 0,80, Rechnen rund 3 ms. Blauer Streifen am unteren Rand.
-* 0.3.0: noch nicht getestet. Offen: Bildrate, Grafik-Test, unterer Rand, behobene Hindernisse, Offline-Start im Flugmodus, Ton, Wärme.
+* 0.3.0 und 0.4.0: noch keine Rückmeldung. Offen: Bildrate in allen Welten, Grafik-Test, unterer Rand, Offline-Start im Flugmodus, Ton, Wärme, Schwierigkeit der neuen Level.

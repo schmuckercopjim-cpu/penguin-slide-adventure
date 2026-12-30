@@ -1,6 +1,6 @@
 <!DOCTYPE html><meta charset=utf-8><style>body{margin:0;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id=c></canvas><script type=module>
 import {Stage} from '../js/game/stage.js';import {LEVELS,MENU_LEVEL} from '../js/levels/index.js';import {drive} from '../tests/bot.mjs';
 const S=window.S=new Stage(document.getElementById('c'));const q=new URLSearchParams(location.search);
-if(q.get('menu')){S.menu=true;await S.load(MENU_LEVEL,()=>{})}else await S.load(LEVELS['safari-1'],()=>{});
+if(q.get('menu')){S.menu=true;await S.load(MENU_LEVEL,()=>{})}else await S.load(LEVELS[q.get('l')||'safari-1'],()=>{});
 window.goto_=(s,secs=.6)=>{const i=S.sim;i.reset(Math.max(0,s-20*secs));i.speed=22;i.invul=0;S.trailPts=[];S.fx.p.forEach(p=>p.life=0);S.bot=S.menu?null:drive;S.snapCam();for(let t=0;t<secs;t+=1/60)S.frame(1/60);const r=S.r.info;return [i.s|0,i.state,r.render.calls,r.render.triangles]};
 window.ok=1;</script>
