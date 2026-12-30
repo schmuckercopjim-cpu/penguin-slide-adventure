@@ -7,7 +7,7 @@
 | Zeichenlast | ca. 180–400 Tsd. Dreiecke inkl. Schatten, 80–280 Zeichenaufrufe je Bild (gemessen im Browser) |
 | Schatten | eine Karte 1024 × 1024, nur rund um den Pinguin |
 | Speicher | immer nur eine Welt geladen; keine großen Texturen (256er-Kacheln) |
-| Download | unter 3 MB, danach offline |
+| Download | ca. 3 MB, danach offline |
 | Format | Querformat bevorzugt, Hochformat funktioniert |
 
 ## Entscheidungen
