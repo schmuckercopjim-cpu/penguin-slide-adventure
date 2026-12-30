@@ -1,6 +1,7 @@
 # Technische Architektur
 
-## Zielkonfiguration (iPad 6 als Untergrenze)
+## Zielkonfiguration
+Bestätigtes Zielgerät (30.12.2026): iPad (6. Generation), iPadOS 17.7.11, 32 GB Speicher.
 | Bereich | Vorgabe |
 |---|---|
 | GPU / Bildrate | A10, Ziel 60 Bilder/s; Schärfe startet bei 1,5 × und regelt bis 0,8 × herunter |
