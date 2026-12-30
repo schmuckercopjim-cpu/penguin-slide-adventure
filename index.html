@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Penguin Slide Adventure</title>
+<meta name="claude:search" content="Penguin Slide Adventure ist ein kinderfreundliches 3D-Rodelspiel für Touchscreens. Ein Pinguin mit gestreiftem Schal rast auf einem blauen Rodelteller durch eine Savanne im Abendlicht, weicht Felsen, Zebras und Elefanten aus, springt über Rampen und Schluchten, fährt durch einen Tunnel und sammelt Münzen und Sterne. Endlos-Läufer-Stil mit Welt- und Level-Auswahl, Rekorden und Einstellungen.">
+<meta name="description" content="3D-Rodelspiel fürs iPad: Ein kleiner Pinguin rast auf seinem blauen Rodelteller durch die Savanne. Werbefrei und offline spielbar.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Penguin Slide">
+<meta name="theme-color" content="#2d74c9">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<link rel="apple-touch-startup-image" href="assets/icons/splash-2048x1536.jpg" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="touch"></div>
+<main id="ui"></main>
+<div id="hud" hidden>
+  <div class="stats"><b id="h-score">0</b><span id="h-coins"></span><span id="h-stars"></span></div>
+  <div class="track"><i id="h-fill"></i><em id="h-pin"></em><u></u></div>
+  <button id="h-pause" aria-label="Pause"></button>
+  <div id="h-pow"></div>
+  <div id="h-hint"></div>
+  <div id="h-toast"></div>
+  <div id="h-count"></div>
+</div>
+<div id="pads" hidden><button class="pl" aria-label="Links"></button><button class="pr" aria-label="Rechts"></button><button class="pj">SPRUNG</button><button class="pd">DUCKEN</button></div>
+<div id="fps" hidden></div>
+<div id="load"><h1 class="logo"><span>PENGUIN SLIDE</span><small>ADVENTURE</small></h1><div class="bar"><i id="l-bar"></i></div><p id="l-text">Die Welt wird gebaut …</p></div>
+<noscript>Dieses Spiel braucht JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

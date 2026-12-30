@@ -1,0 +1,24 @@
+# Technische Architektur
+
+## Zielkonfiguration (iPad 6 als Untergrenze)
+| Bereich | Vorgabe |
+|---|---|
+| GPU / Bildrate | A10, Ziel 60 Bilder/s; Schärfe startet bei 1,5 × und regelt bis 0,8 × herunter |
+| Zeichenlast | ca. 180–400 Tsd. Dreiecke inkl. Schatten, 80–280 Zeichenaufrufe je Bild (gemessen im Browser) |
+| Schatten | eine Karte 1024 × 1024, nur rund um den Pinguin |
+| Speicher | immer nur eine Welt geladen; keine großen Texturen (256er-Kacheln) |
+| Download | unter 3 MB, danach offline |
+| Format | Querformat bevorzugt, Hochformat funktioniert |
+
+## Entscheidungen
+* **JavaScript-Module ohne Build statt TypeScript + Vite.** Gewünscht war der gleiche Aufbau wie bei Snake Adventure: Dateien liegen direkt im Repository, GitHub Pages liefert sie aus. Ein Umstieg auf TypeScript bleibt möglich, die Module sind sauber getrennt.
+* **Streckenkoordinaten (s, x, h).** Physik, Kollision und Leveldaten rechnen auf einer „geraden“ Bahn. `Track.pos()` biegt sie in die Welt: Kurven, Gefälle und Röhren. Deshalb funktioniert die Wandfahrt im Tunnel mit derselben Physik.
+* **Spiellogik ohne Grafik** (`sim.js`): läuft auch in Node, ein Testfahrer fährt jedes Level automatisch ab.
+* **Fester Rechenschritt 1/120 s:** bei 36 m/s 0,3 m Weg je Schritt, kleiner als jeder Kollisionskörper – es wird nichts übersprungen.
+* **Prozedurale Modelle:** Distanzfelder werden beim Laden in Gitternetze verwandelt; Fellmuster entstehen im Shader. Kein Fremdmaterial.
+* **localStorage mit Sicherungskopie** statt IndexedDB: der Spielstand ist winzig.
+* **Checkpoints:** Nach dem Game Over darf man ab dem letzten Checkpoint weiter (Bonus „Ohne Zusammenstoß“ entfällt).
+* **Streckenrand:** Die Böschung schiebt sanft zurück und beendet die Fahrt nicht (fair für Kinder).
+
+## Ein neues Level bauen
+Datei nach dem Muster `js/levels/safari1.js` anlegen, in `js/levels/index.js` eintragen, in `js/config.js` `ready: true` setzen, in `sw.js` ergänzen, `npm test`.

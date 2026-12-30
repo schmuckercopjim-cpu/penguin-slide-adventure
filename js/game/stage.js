@@ -1,0 +1,188 @@
+// Die Bühne: Renderer, Licht, Kamera und Darstellung einer Fahrt (Sim).
+import * as THREE from '../three/three.module.js';
+import { Env, THEMES } from '../world/env.js';
+import { Track } from '../world/track.js';
+import { Sim } from './sim.js';
+import { Particles } from './fx.js';
+import { Penguin } from '../models/penguin.js';
+import * as A from '../models/animals.js';
+import * as P from '../models/props.js';
+import { PHYS } from '../config.js';
+import { clamp, damp, lerp, smooth, rng } from '../util.js';
+
+const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const t1 = V(), t2 = V(), t3 = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+
+export class Stage {
+  constructor(canvas) {
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 4 / 3, .2, 900);
+    this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true; const sc = this.sun.shadow; sc.mapSize.set(1024, 1024); sc.bias = -.0012; sc.normalBias = .05; Object.assign(sc.camera, { left: -26, right: 26, top: 34, bottom: -26, near: 1, far: 130 });
+    this.hemi = new THREE.HemisphereLight('#fff', '#888', 1); this.lamp = new THREE.PointLight('#ffc98a', 0, 34, 1.3);
+    this.scene.add(this.sun, this.sun.target, this.hemi, this.lamp);
+    this.fx = new Particles(); this.scene.add(this.fx.mesh);
+    this.penguin = new Penguin(); this.scene.add(this.penguin.root);
+    const bc = document.createElement('canvas'); bc.width = bc.height = 64; const g = bc.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 31); gr.addColorStop(0, 'rgba(20,10,5,.62)'); gr.addColorStop(1, 'rgba(20,10,5,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    this.blob = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bc), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); this.scene.add(this.blob);
+    // Spur im Boden
+    this.trailN = 46; const tg = this.trailG = new THREE.BufferGeometry(); this.trailP = new Float32Array(this.trailN * 6); const ta = new Float32Array(this.trailN * 8), ti = [];
+    for (let i = 0; i < this.trailN; i++) { for (let k = 0; k < 2; k++) ta.set([.045, .02, .01, .3 * (1 - i / this.trailN)], (i * 2 + k) * 4); if (i < this.trailN - 1) { const o = i * 2; ti.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } }
+    tg.setAttribute('position', new THREE.BufferAttribute(this.trailP, 3)); tg.setAttribute('color', new THREE.BufferAttribute(ta, 4)); tg.setIndex(ti);
+    this.trail = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })); this.trail.frustumCulled = false; this.scene.add(this.trail); this.trailPts = [];
+    this.quality = 'auto'; this.pr = 1.5; this.ft = 16; this.slow = 0; this.t = 0; this.shake = 0; this.events = {};
+    this.resize();
+  }
+  setQuality(q) { this.quality = q; this.pr = q === 'fast' ? 1 : q === 'sharp' ? 2 : 1.5; this.r.shadowMap.autoUpdate = true; this.sun.castShadow = q !== 'fast'; this.env?.setQuality(q); this.resize(); }
+  resize() {
+    const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.pr)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.portrait = w < h; this.cam.updateProjectionMatrix();
+    this.fx.mat.uniforms.h.value = h * this.r.getPixelRatio() * .9;
+  }
+  /** passt die Auflösung automatisch an, wenn das iPad nicht nachkommt */
+  adapt(ms) {
+    if (ms > 100) return; this.ft = lerp(this.ft, ms, .04); if (this.quality !== 'auto') return;
+    if (this.ft > 21) { this.slow++; if (this.slow > 70) { this.slow = 0; if (this.pr > .85) { this.pr = Math.max(.8, this.pr - .2); this.resize(); } else if (this.sun.castShadow) { this.sun.castShadow = false; this.env?.setQuality('fast'); } } } else this.slow = Math.max(0, this.slow - 1);
+  }
+  async load(def, emit, progress = () => {}) {
+    this.unload(); const T = THEMES[def.theme]; this.def = def; this.theme = T;
+    this.track = new Track(def); this.sim = new Sim(this.track, def, (e, a) => { this.onEvent(e, a); emit(e, a); });
+    this.env = new Env(this.track, def, this.quality); this.scene.add(this.env.group);
+    for (const p of this.env.build()) { progress(p); await new Promise((r) => setTimeout(r)); }
+    this.scene.fog = new THREE.Fog(T.fog, T.near, T.far); this.r.toneMappingExposure = T.exposure;
+    this.sun.color.set(T.sun); this.hemi.color.set(T.hemi[0]); this.hemi.groundColor.set(T.hemi[1]);
+    const es = new THREE.Scene(); const sk = new THREE.Mesh(this.env.skyMesh.geometry, this.env.skyMesh.material); es.add(sk); const fl = new THREE.Mesh(new THREE.CircleGeometry(9, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: T.path, side: 2 })); fl.position.y = -1.2; es.add(fl);
+    const pm = new THREE.PMREMGenerator(this.r); this.envRT = pm.fromScene(es, .03, .1, 40); pm.dispose(); this.scene.environment = this.envRT.texture; this.scene.environmentIntensity = .75;
+    { const c = def.theme === 'winter' ? [.35, .5, .72] : [.045, .02, .01], a = this.trailG.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, ...c); a.needsUpdate = true; }
+    this.buildThings(); progress(.92); await new Promise((r) => setTimeout(r));
+    this.trailPts = []; this.camPos = null; this.snapCam(); this.place(0); this.r.compile(this.scene, this.cam); progress(1);
+  }
+  /** Neustart ohne die Welt neu zu bauen */
+  restart(emit) {
+    this.sim = new Sim(this.track, this.def, (e, a) => { this.onEvent(e, a); emit(e, a); });
+    this.obs.forEach((v, i) => { if (v) v.o = this.sim.obstacles[i]; });
+    this.trailPts = []; this.winT = 0; this.confT = 0; this.fx.p.forEach((p) => { p.life = 0; }); this.snapCam(); this.place(0);
+  }
+  unload() { if (!this.env) return; this.scene.remove(this.env.group, this.things); this.env.dispose(); this.things.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); this.envRT?.dispose(); this.env = null; }
+  buildThings() {
+    const G = this.things = new THREE.Group(); this.scene.add(G); const sim = this.sim, R = rng(3);
+    this.obs = sim.obstacles.map((o) => { const v = this.makeObstacle(o); if (v) { G.add(v.g); v.o = o; } return v; });
+    const n = sim.coins.length;
+    const gold = this.gold ||= new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .72, roughness: .24, emissive: '#7a4300', emissiveIntensity: .55, envMapIntensity: 1.7 });
+    this.coinM = n ? new THREE.InstancedMesh(this.coinG ||= P.coinGeo(), gold, n) : null; if (this.coinM) { this.coinM.frustumCulled = false; this.coinM.castShadow = true; G.add(this.coinM); }
+    this.itemV = sim.items.map((it) => {
+      const g = new THREE.Group(); let m;
+      if (it.t === 'star') { m = new THREE.Mesh(this.starG ||= P.starGeo(), this.starM ||= new THREE.MeshStandardMaterial({ color: '#ffdb3a', emissive: '#ff9d00', emissiveIntensity: .5, metalness: .3, roughness: .25 })); m.scale.setScalar(1.15); }
+      else if (it.t === 'diamond') m = new THREE.Mesh(this.gemG ||= P.gemGeo(), this.gemM ||= new THREE.MeshStandardMaterial({ color: '#46d5ff', emissive: '#0a6fd0', emissiveIntensity: .45, metalness: .25, roughness: .06, envMapIntensity: 2.2, flatShading: true }));
+      else if (it.t === 'chest') { m = P.chestMesh(); m.scale.setScalar(.95); }
+      else { m = it.t === 'magnet' ? P.magnetMesh() : it.t === 'shield' ? new THREE.Mesh(new THREE.IcosahedronGeometry(.3, 1), new THREE.MeshStandardMaterial({ color: '#58c8ff', roughness: .1, metalness: .3 })) : new THREE.Mesh(P.starGeo().scale(.55, .55, .8), new THREE.MeshStandardMaterial({ color: '#ff5fa2', emissive: '#c0246b', emissiveIntensity: .4, roughness: .2 })); const b = new THREE.Mesh(new THREE.SphereGeometry(.68, 20, 14), this.bubM ||= new THREE.MeshStandardMaterial({ color: '#fff', transparent: true, opacity: .2, roughness: .02, envMapIntensity: 2.4, depthWrite: false })); g.add(b); }
+      m.castShadow = true; g.add(m); g.userData.m = m; G.add(g); return g;
+    });
+    // Zuschauer am Rand
+    this.watch = []; if (this.def.theme === 'safari') for (let s = 50; s < this.def.finish; s += 62 + R() * 50) { if (this.track.inTunnel(s) || this.track.gapAt(s) || this.track.tube(s) > 0) continue; for (let k = 0; k < 2 + R() * 2; k++) { const m = A.meerkat(), x = (R() < .5 ? -1 : 1) * (8.8 + R() * 1.5), q = s + k * .8; this.track.pos(q, x, this.track.surface(q, x), m.position); m.scale.setScalar(1.1 + R() * .5); m.userData = { s: q, x, p: R() * 6, y: m.position.y }; G.add(m); this.watch.push(m); } }
+    // Vogelschwarm
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.35, 0, 0, .35, -1.3, 0, .1, 0, 0, -.35, 1.3, 0, .1, 0, 0, .35], 3)); this.birds = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ color: this.def.theme === 'safari' ? '#4a2c26' : '#4a5a74', side: 2 }), 14); this.birds.frustumCulled = false; G.add(this.birds);
+  }
+  makeObstacle(o) {
+    const S = (g, m = this.env.vc) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; return q; };
+    this.geo ||= {}; const N = (k, f) => this.geo[k] ||= f();
+    switch (o.t) {
+      case 'rock': { const m = S(N('rock' + o.id % 3, () => P.rockGeo(1 + o.id % 3))), r = (o.r || 1); m.scale.set(r * 1.08, r * 1.12, r * 1.08); m.userData.ry = o.id * 1.7; return { g: m }; }
+      case 'mound': return { g: S(N('mound', P.moundGeo)) };
+      case 'spire': return { g: S(N('spire', P.spireGeo)) };
+      case 'log': return { g: S(N('log' + o.w, () => P.logGeo(o.w))) };
+      case 'weed': { const g = new THREE.Group(), m = S(N('weed', P.weedGeo)); m.position.y = .82; g.add(m); return { g, roll: m }; }
+      case 'zebra': return A.zebra(); case 'giraffe': return A.giraffe(); case 'elephant': return A.elephant(1); case 'calf': return A.elephant(.46);
+    }
+  }
+  /** setzt ein Objekt auf die Strecke; dir=±1 dreht Tiere quer zur Bahn */
+  put(g, s, x, h, ry = 0) { const t = this.track; t.pos(s, x, t.surface(s, x) + h, g.position); g.quaternion.setFromEuler(E.set(0, -t.theta(s), 0, 'YXZ')); Q.setFromAxisAngle(t1.set(0, 0, 1), t.rollAt(s, x)); g.quaternion.multiply(Q); if (ry) { Q.setFromAxisAngle(UP, ry); g.quaternion.multiply(Q); } }
+  place(dt) {
+    const sim = this.sim, t = this.t, s = sim.s, trk = this.track;
+    for (const v of this.obs) {
+      if (!v) continue; const o = v.o, near = o.s0 > s - 14 && o.s0 < s + (v.update ? 170 : 230) && !o.dead; v.g.visible = near; if (!near) continue;
+      const d = o.dir || (o.v < 0 ? -1 : 1), animal = v.update; this.put(v.g, o.s, o.x, 0, animal ? (d < 0 ? Math.PI : 0) : v.g.userData.ry || 0);
+      if (o.t === 'giraffe') { trk.pos(o.s, o.x, trk.surface(o.s, 0), v.g.position); v.g.quaternion.setFromEuler(E.set(0, -trk.theta(o.s) + (d < 0 ? Math.PI : 0), 0)); }
+      const moving = o.time > 0; if (v.update) v.update(t + o.id, moving);
+      if (v.roll) { v.roll.rotation.z = -o.x * 1.2; v.roll.position.y = .82 + Math.abs(Math.sin(o.x * 1.1)) * .28; }
+    }
+    if (this.coinM) {
+      let ch = true, n = 0; sim.coins.forEach((c, i) => {
+        const vis = !c.taken && c.s > s - 6 && c.s < s + 130; if (!vis) return;
+        trk.pos(c.s, c.x, trk.surface(c.s, c.x) + c.h, t1); Q.setFromAxisAngle(UP, t * 3.4 - c.s * .25); M.compose(t1, Q, t2.setScalar(1)); this.coinM.setMatrixAt(n++, M);
+      }); this.coinM.count = n; if (ch) this.coinM.instanceMatrix.needsUpdate = true;
+    }
+    sim.items.forEach((it, i) => { const g = this.itemV[i]; g.visible = !it.taken && it.s > s - 8 && it.s < s + 170; if (!g.visible) return; this.put(g, it.s, it.x, it.h + (it.t === 'chest' ? 0 : Math.sin(t * 2.5 + i) * .12), it.t === 'chest' ? -Math.sign(it.x) * .8 : 0); g.userData.m.rotation.y = it.t === 'chest' ? 0 : t * 2.2; });
+    for (const m of this.watch) { const d = m.userData.s - s; m.visible = d > -10 && d < 75; if (m.visible) { const k = smooth((40 - Math.abs(d)) / 12); m.position.y = m.userData.y - .55 * (1 - k) * m.scale.x; trk.pos(s, sim.x, 0, t1); m.rotation.y = Math.atan2(-(t1.z - m.position.z), t1.x - m.position.x) + Math.sin(t * 3 + m.userData.p) * .15; } }
+    // Pinguin
+    const root = this.penguin.root, h = sim.y; trk.pos(s, sim.x, h, root.position);
+    const e = .6, sl = -trk.slope(s) + (sim.grounded && !trk.gapAt(s) && !trk.gapAt(s + e) ? clamp((trk.floor(s + e, sim.x) - trk.floor(s - e, sim.x)) / (2 * e), -.8, .8) : 0), dead = sim.state === 'crash' || sim.state === 'fall';
+    this.pitch = damp(this.pitch || 0, Math.atan(sl), 14, dt || 1); this.roll = damp(this.roll || 0, trk.rollAt(s, sim.x), 14, dt || 1);
+    root.quaternion.setFromEuler(E.set(this.pitch, -trk.theta(s) - clamp(sim.vx * .02, -.3, .3), this.roll, 'YXZ'));
+    if (sim.state === 'fall') root.rotateX(-sim.deadTime * 2.5);
+    root.visible = !(sim.invul > 0 && !dead && s > 1 && Math.sin(t * 40) > .3 && sim.state === 'run');
+    this.penguin.update(dt, t, { state: sim.state, lean: sim.lean, vy: sim.vy, grounded: sim.grounded, duck: sim.duck > 0, speed: sim.speed, deadTime: sim.deadTime || 0, winTime: this.winT || 0, shield: sim.power.shield, wave: this.menu, look: this.menuLook });
+    const f = trk.gapAt(s) ? null : trk.floor(s, sim.x), air = f === null ? 9 : h - f; this.blob.visible = f !== null && air > -.3; if (f !== null) { trk.pos(s, sim.x, f + .04, this.blob.position); this.blob.quaternion.setFromEuler(E.set(Math.atan(sl), -trk.theta(s), this.roll, 'YXZ')); this.blob.scale.setScalar(clamp(1 - air * .12, .35, 1)); this.blob.material.opacity = this.sun.castShadow ? .55 : 1; }
+    // Spur
+    if (dt && sim.grounded && !dead && !trk.gapAt(s) && !trk.rampAt(s, sim.x)) { const l = this.trailPts[0]; if (!l || Math.abs(l.s - s) > .5) this.trailPts.unshift({ s, x: sim.x }); } else if (dt && !dead) this.trailPts.unshift(null);
+    if (this.trailPts.length > this.trailN) this.trailPts.length = this.trailN;
+    let last = null; for (let i = 0; i < this.trailN; i++) { const p = this.trailPts[i]; if (p) for (const k of [0, 1]) { const X = p.x + (k ? .42 : -.42); trk.pos(p.s, X, trk.surface(p.s, X) + .035, t1); this.trailP.set([t1.x, t1.y, t1.z], i * 6 + k * 3); last = t1; } else { const j = Math.max(0, i - 1) * 6; const a = this.trailP; for (let q = 0; q < 6; q++) a[i * 6 + q] = a[j + (q % 3)]; } } this.trailG.attributes.position.needsUpdate = true;
+    // Vögel
+    trk.pos(s, 0, 0, t1); for (let i = 0; i < 14; i++) { const a = t * .06 + i * .02 + 4.4, r = 95; t2.set(t1.x + Math.cos(a) * r + Math.abs(i - 7) * 2.2, t1.y + 30 + Math.sin(t + i) * .8, t1.z + Math.sin(a) * r + (i - 7) * 2.4); Q.setFromAxisAngle(UP, -a); M.compose(t2, Q, t3.set(1.1, 1, 1.1)); const f = Math.sin(t * 6 + i * 1.7) * .5; M.elements[0] *= Math.cos(f); this.birds.setMatrixAt(i, M); } this.birds.instanceMatrix.needsUpdate = true;
+  }
+  snapCam() { this.camPos = null; this.updateCam(1); }
+  updateCam(dt) {
+    const sim = this.sim, trk = this.track, s = sim.s, k = trk.tube(s) * 7;
+    if (this.menu) {
+      const a = Math.sin(this.t * .13) * .35 + (this.portrait ? 0 : .28); this.menuLook = clamp(a, -.6, .6) * -1;
+      const S = s + (this.portrait ? 7 : 4.6); trk.pos(S, sim.x + Math.sin(a) * 4.2, trk.surface(S, 0) + (this.portrait ? 1.6 : 1.35), t1); trk.pos(s, sim.x + (this.portrait ? 0 : 1.15), trk.floor(s, 0) + (this.portrait ? .25 : .95), t2);
+      this.cam.position.copy(t1); this.cam.up.set(0, 1, 0); this.cam.lookAt(t2); if (this.cam.fov !== 46) { this.cam.fov = 46; this.cam.updateProjectionMatrix(); } return;
+    }
+    const win = sim.state === 'finish' ? smooth((this.winT || 0) / 1.6) : 0, air = Math.max(0, sim.y - (trk.gapAt(s) ? 0 : trk.surface(s, sim.x)));
+    let back = (this.portrait ? 8.6 : 6.9) + clamp((sim.speed - 18) * .05, -.4, 1) + air * .35, up = (this.portrait ? 4.3 : 3.25) + air * .3 - k * .7;
+    const cs = Math.max(0, s - back * (1 - win * 1.75)), cx = sim.x * lerp(.8, .62, k);
+    trk.pos(cs, cx, lerp(trk.gapAt(cs) ? 0 : Math.max(0, trk.surface(cs, cx) * .8), 0, k) + up - win * 1.4 + (sim.state === 'fall' ? 1.2 : Math.max(sim.y * .35, 0) * (sim.state === 'run' ? 1 : 0)), t1);
+    const la = 7 + win * -7; trk.pos(Math.min(s + la, trk.length), sim.x * .78, 1.05 + air * .45 + win * -.2, t2);
+    if (sim.state === 'fall') { t2.copy(this.penguin.root.position); }
+    if (!this.camPos) { this.camPos = t1.clone(); this.camLook = t2.clone(); this.camRoll = 0; }
+    const f = dt >= 1 ? 1 : 1 - Math.exp(-dt * 15); this.camPos.lerp(t1, f); this.camLook.lerp(t2, f);
+    // entlang der Fahrtrichtung nicht nachhängen
+    t3.set(Math.sin(trk.theta(s)), 0, -Math.cos(trk.theta(s))); const lag = t2.copy(t1).sub(this.camPos).dot(t3); this.camPos.addScaledVector(t3, lag * .85); this.camPos.y += (t1.y - this.camPos.y) * f; 
+    this.shake = Math.max(0, this.shake - dt * 2.2); const q = this.shake * this.shake * .5; this.cam.position.copy(this.camPos).add(t2.set((Math.random() - .5) * q, (Math.random() - .5) * q, (Math.random() - .5) * q));
+    this.camRoll = damp(this.camRoll, -sim.lean * .05 - trk.kappa(s) * 5 + this.roll * k * .35, 6, dt); this.cam.up.set(Math.sin(-this.camRoll) * Math.cos(trk.theta(s)), Math.cos(this.camRoll), Math.sin(-this.camRoll) * Math.sin(trk.theta(s)));
+    this.cam.lookAt(this.camLook); const fov = (this.portrait ? 72 : 60) + clamp((sim.speed - 16) * .85, 0, 17); if (Math.abs(this.cam.fov - fov) > .05) { this.cam.fov = damp(this.cam.fov, fov, 4, dt); this.cam.updateProjectionMatrix(); }
+  }
+  light(dt) {
+    const trk = this.track, s = this.sim.s; let k = 0; for (const t of trk.tunnels) k = Math.max(k, smooth((s - t.from + 3) / 9) * smooth((t.to - 3 - s) / 9)); this.dark = k;
+    const T = this.theme; this.sun.intensity = T.sunI * (1 - k * .96); this.hemi.intensity = T.hemi[2] * (1 - k * .62); this.lamp.intensity = k * 62; if (k) { trk.pos(s + 7, this.sim.x * .4, 4.4, this.lamp.position); }
+    this.scene.environmentIntensity = .75 - k * .4;
+    if (this.sun.castShadow) { trk.pos(s + 13, 0, 0, t1); this.sun.target.position.copy(t1); const step = 52 / 1024; t1.set(Math.round(t1.x / step) * step, t1.y, Math.round(t1.z / step) * step); this.sun.position.copy(t1).addScaledVector(this.env.sunDir, 60); } else { this.sun.position.copy(this.env.sunDir).multiplyScalar(60); this.sun.target.position.set(0, 0, 0); } this.sun.target.updateMatrixWorld();
+  }
+  ambient(dt) {
+    const sim = this.sim, trk = this.track, s = sim.s, fx = this.fx, safari = this.def.theme === 'safari', c = safari ? [.93, .68, .42] : [.95, .98, 1];
+    trk.pos(s, sim.x, sim.y, t1); const th = trk.theta(s), fwd = [Math.sin(th), -Math.cos(th)], rt = [Math.cos(th), Math.sin(th)], v = sim.speed;
+    if (sim.grounded && sim.state === 'run' && !trk.rampAt(s, sim.x)) { this.dustT = (this.dustT || 0) + dt * (12 + v * .9 + Math.abs(sim.vx) * 5); while (this.dustT > 1) { this.dustT--; const sd = Math.random() < .5 ? -1 : 1, sl = -Math.sign(sim.vx) * Math.min(Math.abs(sim.vx) * .5, 5); fx.add(t1.x + rt[0] * sd * .6 - fwd[0] * .5, t1.y + .1, t1.z + rt[1] * sd * .6 - fwd[1] * .5, fwd[0] * v * .35 + rt[0] * (sd * 1.4 + sl), .8 + Math.random() * 1.5, fwd[1] * v * .35 + rt[1] * (sd * 1.4 + sl), .5 + Math.random() * .5, .22, 1.05, ...c, safari ? .3 : .5, safari ? .5 : 4, 2.2); } }
+    // schwebende Pollen / Schneeflocken
+    this.airT = (this.airT || 0) + dt * (safari ? 22 : 90); while (this.airT > 1) { this.airT--; const d = this.menu ? 1 + Math.random() * 16 : 8 + Math.random() * 40, x = (Math.random() - .5) * (this.menu ? 18 : 36); trk.pos(clamp(s + d * (this.menu && Math.random() < .3 ? -1 : 1), 0, trk.length - 1), x, .5 + Math.random() * (safari ? 7 : 9), t2); safari ? fx.add(t2.x, t2.y, t2.z, 1.2, .2, .6, 1.6, .05, .05, 1, .86, .55, .75, 0, 0) : fx.add(t2.x, t2.y, t2.z, .7, -1.1, .5, 3.2, .07, .07, 1, 1, 1, .95, 0, 0); }
+    if (v > 24 && sim.state === 'run') { this.lineT = (this.lineT || 0) + dt * (v - 22) * 2; while (this.lineT > 1) { this.lineT--; trk.pos(Math.min(s + 22, trk.length - 1), (Math.random() < .5 ? -1 : 1) * (3 + Math.random() * 6), .4 + Math.random() * 4.5, t2); fx.add(t2.x, t2.y, t2.z, -fwd[0] * 16, 0, -fwd[1] * 16, .6, .09, .09, 1, .95, .8, .5, 0, 0); } }
+  }
+  onEvent(e, a) {
+    const fx = this.fx, p = this.penguin.root.position, safari = this.def.theme === 'safari', dust = safari ? [.93, .68, .42] : [1, 1, 1];
+    if (e === 'coin' || e === 'item') { const it = a; this.track.pos(it.s, it.x, this.track.surface(it.s, it.x) + it.h, t3); fx.burst(t3, e === 'coin' ? 7 : 26, e === 'coin' ? 3.5 : 7, it.t === 'diamond' ? [.4, .85, 1] : [1, .82, .25], { life: .45, s0: .22, grav: 6, vx: 0 }); const th = this.track.theta(it.s), v = this.sim.speed * .8; for (let i = 0; i < (e === 'coin' ? 7 : 26); i++) { const q = fx.p[(fx.i - i + fx.max) % fx.max]; q.vx += Math.sin(th) * v; q.vz -= Math.cos(th) * v; } }
+    if (e === 'land') { this.penguin.land(a.hard); if (a.hard > 7) { fx.burst(p, 20, 5, dust, { life: .7, s0: .4, s1: 1.4, a: .45, grav: 1, drag: 3 }); this.shake = Math.min(1, a.hard * .045); } }
+    if (e === 'die') { this.shake = 1.1; if (a.kind === 'crash') { fx.burst(p, 34, 8, dust, { life: .9, s0: .5, s1: 1.6, a: .55, grav: 2, drag: 3 }); fx.burst(p, 16, 9, [1, .9, .3], { life: .8, s0: .3, up: 1 }); } }
+    if (e === 'shieldbreak') { this.shake = .7; fx.burst(p, 40, 9, [.5, .85, 1], { life: .7, s0: .3, up: .7 }); this.track.pos(a.s, a.x, 1, t3); fx.burst(t3, 30, 7, dust, { life: .8, s0: .6, s1: 1.5, a: .6, grav: 3 }); }
+    if (e === 'finish') { this.winT = 0; this.confT = 1.8; }
+    if (e === 'edge') fx.burst(p, 12, 4, dust, { life: .5, s0: .3, s1: 1, a: .5 });
+  }
+  /** ein Bild: Physik in festen Schritten, dann zeichnen */
+  frame(dt, running = true) {
+    if (!this.env) return; dt = Math.min(dt, .05);
+    if (running) {
+      this.t += dt; this.acc = (this.acc || 0) + dt; while (this.acc >= PHYS.step) { this.acc -= PHYS.step; if (this.bot) this.bot(this.sim, this.botI = (this.botI || 0) + 1); this.sim.step(PHYS.step); }
+      if (this.menu && this.sim.s > this.def.length - 60) { this.sim.s = 40; this.trailPts = []; }
+      if (this.sim.state === 'finish') { this.winT += dt; if (this.confT > 0) { this.confT -= dt; const c = [[1, .25, .3], [1, .85, .2], [.2, .65, 1], [.3, .9, .5]]; for (let i = 0; i < 4; i++) { t3.copy(this.penguin.root.position); t3.x += (Math.random() - .5) * 6; t3.y += 3 + Math.random() * 2; this.fx.burst(t3, 1, 4, c[Math.random() * 4 | 0], { life: 1.8, s0: .2, s1: .16, grav: 3 }); } } }
+      this.place(dt); this.updateCam(dt); this.light(dt); this.ambient(dt); this.fx.update(dt); this.env.update(dt, this.sim.s, this.cam.position);
+    }
+    this.r.render(this.scene, this.cam);
+  }
+}
