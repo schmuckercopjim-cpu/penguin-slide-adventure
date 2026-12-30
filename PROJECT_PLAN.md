@@ -2,10 +2,10 @@
 
 | Phase | Inhalt | Stand |
 |---|---|---|
-| 1 Technische Basis | Struktur, three.js, iPad-Konfiguration, 3D-Szene | fertig (GitHub-Repository fehlt noch) |
+| 1 Technische Basis | Struktur, three.js, iPad-Konfiguration, 3D-Szene | fertig  |
 | 2 Spielfigur | Pinguin, Rodelteller, Animationen, Kamera, Touch, Physik | fertig |
 | 3 Safari Level 1 | Savanne, Kurven, Gefälle, Hindernisse, Sprünge, Tunnel, Ziel, Punkte | fertig, iPad-Abnahme offen |
-| 4 Spielsystem | Menüs, Auswahl, Fortschritt, Highscores, Speichern, Pause | fertig |
+| 4 Spielsystem | Menüs, Auswahl, Schwierigkeit, Leben, offline, Fortschritt, Highscores, Speichern, Pause | fertig |
 | 5 Weitere 14 Level | Reihenfolge: Safari 2–3, Ice, City, Volcano, Underground | offen |
 | 6 Politur | Feinschliff nach iPad-Test | laufend |
 

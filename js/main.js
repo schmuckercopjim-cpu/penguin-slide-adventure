@@ -1,5 +1,5 @@
 // Ablauf: Laden → Hauptmenü → Welt/Level wählen → Fahrt → Ergebnis. Menüs sind HTML über der 3D-Ansicht.
-import { VERSION, WORLDS, ALL_LEVELS, ACHIEVEMENTS } from './config.js';
+import { VERSION, WORLDS, ALL_LEVELS, ACHIEVEMENTS, DIFFS } from './config.js';
 import { LEVELS, MENU_LEVEL } from './levels/index.js';
 import { Stage } from './game/stage.js';
 import { Input } from './game/input.js';
@@ -9,7 +9,9 @@ import { save, store, record, achieve, reset, ok as storageOk } from './storage.
 const $ = (s) => document.querySelector(s), ui = $('#ui'), hud = $('#hud');
 const fmt = (n) => Math.round(n).toLocaleString('de-AT'), time = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
 const S = save.settings; au.opt.music = S.music; au.opt.sfx = S.sfx;
-let stage, input, mode = 'load', current = null, busy = false, updateReady = null, resumeCount = 0;
+let stage, input, mode = 'load', current = null, busy = false, updateReady = null, resumeCount = 0, offline = window.PSA_SINGLE ? 'no' : 'wait';
+const standalone = navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+const level = () => DIFFS.find((d) => d.id === S.diff) || DIFFS[0], hearts = (n, of = n) => `<span class="hearts" aria-label="${n} Leben">${'♥'.repeat(n)}<i>${'♥'.repeat(of - n)}</i></span>`;
 
 // ---------------------------------------------------------------- Fortschritt
 const unlocked = (l) => { const i = ALL_LEVELS.findIndex((q) => q.id === l.id); return i <= 0 || !!save.levels[ALL_LEVELS[i - 1].id]?.done; };
@@ -28,9 +30,17 @@ function menu() {
   const next = ALL_LEVELS.filter((l) => l.ready && unlocked(l)), go = next.find((l) => !save.levels[l.id]?.done) || next[next.length - 1];
   show(`<section class="screen menu"><h1 class="logo"><span>PENGUIN SLIDE</span><small>ADVENTURE</small></h1><nav>
     <button class="btn go" data-go>START GAME</button><button class="btn" data-w>WORLD SELECT</button><button class="btn" data-l>LEVEL SELECT</button><button class="btn" data-h>HIGH SCORE</button><button class="btn" data-s>SETTINGS</button>
-    ${updateReady ? '<button class="btn quiet" data-u>Neue Version installieren</button>' : ''}</nav><div class="foot">Version ${VERSION} · ${fmt(save.coins)} Münzen gesammelt${storageOk ? '' : ' · Speichern ist hier nicht möglich'}</div></section>`,
-  { '[data-go]': () => play(go), '[data-w]': worlds, '[data-l]': () => levels(go.world), '[data-h]': scores, '[data-s]': () => settings(menu), '[data-u]': () => updateReady?.postMessage('SKIP_WAITING') });
+    ${updateReady ? '<button class="btn quiet" data-u>Neue Version installieren</button>' : ''}</nav><div class="foot">Version ${VERSION} · ${fmt(save.coins)} Münzen gesammelt${storageOk ? '' : ' · Speichern ist hier nicht möglich'}<span id="off-m">${offline === 'yes' ? ' · offline bereit' : ''}</span></div></section>`,
+  { '[data-go]': () => choose(go, menu), '[data-w]': worlds, '[data-l]': () => levels(go.world), '[data-h]': scores, '[data-s]': () => settings(menu), '[data-u]': () => updateReady?.postMessage('SKIP_WAITING') });
 }
+function choose(l, back) {
+  mode = 'sub';
+  show(`<section class="screen veil center">${top(l.name, `${l.world.name} · Level ${l.num}`)}<div class="diffs">${DIFFS.map((d) => { const b = save.levels[l.id]?.diff?.[d.id]; return `<button class="dcard ${d.id === S.diff ? 'on' : ''}" data-d="${d.id}">${hearts(d.lives)}<b>${d.name}</b><em>${d.lives === 1 ? '1 Leben' : d.lives + ' Leben'}</em><p>${d.text}</p><small>${b ? `Rekord ${fmt(b.best)}` : 'Noch kein Rekord'}</small></button>`; }).join('')}</div></section>`,
+  { '[data-back]': back, '.dcard': (b) => { S.diff = b.dataset.d; store(); play(l); } });
+}
+const OFF = { wait: 'Wird gerade eingerichtet …', yes: 'Bereit. Das ganze Spiel ist auf diesem Gerät gespeichert.', no: 'Hier nicht möglich. Öffne das Spiel über die GitHub-Adresse.', fail: 'Noch nicht gespeichert. Bitte einmal mit Internet öffnen.' };
+const offText = () => OFF[offline] + (offline === 'yes' && !standalone ? ' Am besten als App: Teilen → Zum Home-Bildschirm.' : '');
+function setOffline(v) { offline = v; const e = $('#off-t'); if (e) e.textContent = offText(); const f = $('#off-m'); if (f) f.textContent = v === 'yes' ? ' · offline bereit' : ''; }
 function worlds() {
   mode = 'sub';
   show(`<section class="screen veil">${top('WORLD SELECT')}<div class="scroll"><div class="worlds">${WORLDS.map((w, i) => { const r = w.levels.some((l) => l.ready), o = worldOpen(w), d = w.levels.filter((l) => save.levels[l.id]?.done).length;
@@ -42,11 +52,11 @@ function levels(w) {
   show(`<section class="screen veil">${top('LEVEL SELECT', w.name)}<div class="scroll"><div class="tabs">${WORLDS.map((q, i) => `<button class="${q === w ? 'on' : ''}" data-i="${i}">${q.icon} ${q.name.split(' ')[0]}</button>`).join('')}</div>
   <div class="levels">${ALL_LEVELS.filter((l) => l.world === w).map((l) => { const s = save.levels[l.id], o = unlocked(l), can = l.ready && o;
     return `<button class="level ${can ? '' : 'off'}" data-id="${l.id}"><div class="pic" style="${pic(l.id, w)}">${l.ready ? '' : w.icon}</div><i class="num" style="font-style:normal">${l.num}</i><span class="tag ${can ? 'on' : ''}">${!l.ready ? 'In Arbeit' : o ? 'Spielbar' : 'Gesperrt'}</span><div class="t"><b>${l.name}</b>${diff(l.diff)}<p>${s ? `<span class="st" style="color:#c77d00">${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}</span> · ${fmt(s.best)} Punkte · ${time(s.time)}` : !l.ready ? 'Diese Strecke wird noch gebaut.' : o ? 'Noch nicht geschafft' : 'Schaffe zuerst das Level davor.'}</p></div></button>`; }).join('')}</div></div></section>`,
-  { '[data-back]': worlds, '.tabs button': (b) => levels(WORLDS[+b.dataset.i]), '.level': (b) => { const l = ALL_LEVELS.find((q) => q.id === b.dataset.id); if (l.ready && unlocked(l)) play(l); } });
+  { '[data-back]': worlds, '.tabs button': (b) => levels(WORLDS[+b.dataset.i]), '.level': (b) => { const l = ALL_LEVELS.find((q) => q.id === b.dataset.id); if (l.ready && unlocked(l)) choose(l, () => levels(w)); } });
 }
 function scores() {
   mode = 'sub'; const L = ALL_LEVELS.filter((l) => l.ready);
-  show(`<section class="screen veil">${top('HIGH SCORE')}<div class="scroll"><div class="box"><table class="tbl"><tr><th>Level</th><th>Sterne</th><th>Münzen</th><th>Bestzeit</th><th>Punkte</th></tr>${L.map((l) => { const s = save.levels[l.id]; return `<tr><td>${l.world.icon} ${l.num} · ${l.name}</td><td>${s ? `${s.stars}/3` : '–'}</td><td>${s ? `${s.coins}/${s.total}` : '–'}</td><td>${s ? time(s.time) : '–'}</td><td>${s ? fmt(s.best) : '–'}</td></tr>`; }).join('')}</table>
+  show(`<section class="screen veil">${top('HIGH SCORE')}<div class="scroll"><div class="box"><table class="tbl"><tr><th>Level</th><th>Sterne</th><th>Münzen</th><th>Bestzeit</th><th>Punkte</th></tr>${L.map((l) => { const s = save.levels[l.id]; return `<tr><td>${l.world.icon} ${l.num} · ${l.name}</td><td>${s ? `${s.stars}/3` : '–'}</td><td>${s ? `${s.coins}/${s.total}` : '–'}</td><td>${s ? time(s.time) : '–'}</td><td>${s ? fmt(s.best) : '–'}</td></tr>${DIFFS.map((d) => { const q = s?.diff?.[d.id]; return `<tr class="sub"><td>${hearts(d.lives)} ${d.name}</td><td></td><td></td><td>${q ? time(q.time) : '–'}</td><td>${q ? fmt(q.best) : '–'}</td></tr>`; }).join('')}`; }).join('')}</table>
   <div class="ach">${ACHIEVEMENTS.map((a) => `<div class="${save.achievements.includes(a.id) ? 'on' : ''}">${save.achievements.includes(a.id) ? '★' : '☆'} ${a.name}<small>${a.text}</small></div>`).join('')}</div></div></div></section>`, { '[data-back]': menu });
 }
 function settings(back) {
@@ -57,6 +67,7 @@ function settings(back) {
    <div class="set"><span>Empfindlichkeit</span>${seg('sens', [[.75, 'Sanft'], [1, 'Normal'], [1.35, 'Flott']])}</div>
    <div class="set"><span>Grafik<small>Auto passt die Schärfe an, wenn das iPad nicht nachkommt</small></span>${seg('quality', [['auto', 'Auto'], ['sharp', 'Scharf'], ['fast', 'Schnell']])}</div>
    <div class="set"><span>Bildrate anzeigen</span>${seg('fps', yn)}</div>
+   <div class="set"><span>Offline spielen<small id="off-t">${offText()}</small></span></div>
    ${back === menu ? '<div class="set"><span>Spielstand</span><button class="btn quiet" data-reset>Löschen …</button></div>' : ''}</div></div></section>`,
   { '[data-back]': back, '.seg button': (b) => { S[b.parentNode.dataset.k] = JSON.parse(b.dataset.v); store(); applySettings(); settings(back); },
     '[data-reset]': (b) => { if (b.dataset.sure) { reset(); menu(); } else { b.dataset.sure = 1; b.textContent = 'Wirklich alles löschen?'; b.style.background = '#c4182c'; } } });
@@ -71,9 +82,9 @@ async function toMenu() {
 }
 async function play(l) {
   if (busy) return; busy = true; current = l; mode = 'load'; ui.innerHTML = ''; hud.hidden = true; $('#l-text').textContent = `${l.world.name} · Level ${l.num}`; loading(true, .03); await new Promise((r) => setTimeout(r, 380));
-  stage.menu = false; await stage.load(LEVELS[l.id], onGame, (p) => loading(true, p)); busy = false; au.music(LEVELS[l.id].theme); begin(); loading(false);
+  stage.menu = false; await stage.load(LEVELS[l.id], onGame, (p) => loading(true, p), level()); busy = false; au.music(LEVELS[l.id].theme); begin(); loading(false);
 }
-function restart() { stage.restart(onGame); begin(); }
+function restart() { stage.restart(onGame, level()); begin(); }
 function begin() {
   ui.innerHTML = ''; hud.hidden = false; last = {}; $('#h-hint').className = ''; $('#h-toast').innerHTML = ''; mode = 'play'; input.enabled = true; input.pad = 0; $('#pads').hidden = S.control !== 'pads'; stage.winT = 0; countdown(stage.sim.s < 1 ? 'Los!' : 'Weiter!');
 }
@@ -81,7 +92,7 @@ function countdown(t) { const c = $('#h-count'); c.innerHTML = `<span>${t}</span
 function pause() {
   if (mode !== 'play' || stage.sim.state !== 'run') return; mode = 'pause'; input.enabled = false; au.ride(0, 1, 0, false);
   const scr = () => show(`<section class="screen center" style="background:rgba(10,35,80,.55)"><div class="box"><h2>Pause</h2><p>${current.name}</p><div class="row"><button class="btn go" data-c>Weiter</button></div><div class="row"><button class="btn" data-r>Neustart</button><button class="btn" data-s>Settings</button><button class="btn" data-m>Hauptmenü</button></div></div></section>`,
-    { '[data-c]': () => { ui.innerHTML = ''; mode = 'count'; let n = 3; const id = ++resumeCount, f = () => { if (id !== resumeCount) return; if (n) { $('#h-count').textContent = n--; setTimeout(f, 550); } else { $('#h-count').textContent = ''; mode = 'play'; input.enabled = true; } }; f(); }, '[data-r]': restart, '[data-s]': () => settings(scr), '[data-m]': toMenu });
+    { '[data-c]': () => { ui.innerHTML = ''; mode = 'count'; let n = 3; const id = ++resumeCount, f = () => { if (id !== resumeCount) return; if (n) { $('#h-count').textContent = n--; setTimeout(f, 550); } else { $('#h-count').textContent = ''; mode = 'play'; input.enabled = stage.sim.state === 'run'; } }; f(); }, '[data-r]': restart, '[data-s]': () => settings(scr), '[data-m]': toMenu });
   scr();
 }
 function toast(html) { const t = $('#h-toast'), s = document.createElement('span'); s.innerHTML = html; t.innerHTML = ''; t.append(s); }
@@ -104,22 +115,23 @@ function onGame(e, a) {
     case 'shieldbreak': au.sfx('shield'); toast('Blase geplatzt!'); break;
     case 'elephant': au.sfx('elephant'); achieve('elephant'); break;
     case 'hint': { const h = HINTS[a]; $('#h-hint').innerHTML = `${h[0]}<span>${S.control === 'pads' && h[2] || h[1]}</span>`; $('#h-hint').className = 'on'; hintT = 3.2; break; }
-    case 'die': au.sfx(a.kind); input.enabled = false; setTimeout(() => { if (mode === 'play' && stage.sim === sim && (sim.state === 'crash' || sim.state === 'fall')) gameOver(a); }, 1500); break;
+    case 'die': au.sfx(a.kind); input.enabled = false; if (sim.lives > 0) { toast(`${OUCH[a.o?.t] || 'Ab in die Schlucht!'}<br><small>${sim.lives === 1 ? 'Noch 1 Leben' : `Noch ${sim.lives} Leben`}</small>`); break; } setTimeout(() => { if (mode === 'play' && stage.sim === sim && (sim.state === 'crash' || sim.state === 'fall')) gameOver(a); }, 1500); break;
+    case 'revive': au.sfx('checkpoint'); input.enabled = mode === 'play'; toast('Weiter geht’s!'); break;
     case 'finish': au.sfx('win'); input.enabled = false; $('#h-hint').className = ''; setTimeout(() => { if (mode === 'play' && stage.sim === sim) complete(); }, 2600); break;
   }
 }
 const OUCH = { rock: 'Der Fels war härter.', mound: 'Termitenhügel gerammt!', log: 'Der Baumstamm lag im Weg.', weed: 'Vom Dornenbusch überrollt!', zebra: 'Zebrastreifen übersehen!', giraffe: 'Hals nicht gesehen!', elephant: 'Der Elefant hat gewonnen.', calf: 'Baby-Elefant hatte Vorfahrt.', spire: 'Tropfstein erwischt!' };
 function gameOver({ kind, o }) {
-  mode = 'over'; hud.hidden = true; $('#pads').hidden = true; const s = stage.sim, cp = s.checkpoint;
+  mode = 'over'; hud.hidden = true; $('#pads').hidden = true; const s = stage.sim, cp = s.level.checkpoint && s.checkpoint;
   show(`<section class="screen center"><div class="box"><h2>GAME OVER</h2><p>${kind === 'fall' ? 'Ab in die Schlucht!' : OUCH[o?.t] || 'Autsch!'}</p><table class="tbl"><tr class="big"><td>Punkte</td><td>${fmt(s.score)}</td></tr><tr><td>Strecke</td><td>${Math.min(99, Math.floor(s.s / s.def.finish * 100))} %</td></tr><tr><td>Münzen</td><td>${s.coinCount}</td></tr></table>
    <div class="row">${cp ? '<button class="btn go" data-c>Ab Checkpoint</button><button class="btn" data-r>Von vorne</button>' : '<button class="btn go" data-r>Nochmal</button>'}<button class="btn" data-m>Hauptmenü</button></div></div></section>`,
   { '[data-c]': () => { s.resume(); stage.trailPts = []; stage.snapCam(); begin(); }, '[data-r]': restart, '[data-m]': toMenu });
 }
 function complete() {
-  mode = 'done'; hud.hidden = true; $('#pads').hidden = true; const s = stage.sim, total = s.coins.length, n = record(current.id, { score: s.score, time: s.time, stars: s.stars, coins: s.coinCount, total });
+  mode = 'done'; hud.hidden = true; $('#pads').hidden = true; const s = stage.sim, total = s.coins.length, n = record(current.id, { score: s.score, time: s.time, stars: s.stars, coins: s.coinCount, total }, s.level.id);
   const got = [achieve('first') && 'first', !s.crashes && achieve('clean') && 'clean', s.coinCount >= total * .9 && achieve('allcoins') && 'allcoins', s.stars === 3 && achieve('stars') && 'stars'].filter(Boolean).map((i) => ACHIEVEMENTS.find((a) => a.id === i).name);
   const nx = ALL_LEVELS[ALL_LEVELS.findIndex((l) => l.id === current.id) + 1], tag = '<span class="new">Rekord</span>';
-  show(`<section class="screen center"><div class="box"><h2>Geschafft!</h2><div class="stars">${[0, 1, 2].map((i) => `<i class="${i < s.stars ? 'on' : ''}" style="animation-delay:${.25 + i * .3}s">★</i>`).join('')}</div>
+  show(`<section class="screen center"><div class="box"><h2>Geschafft!</h2><p>${s.level.name} · ${hearts(s.lives, s.level.lives)}</p><div class="stars">${[0, 1, 2].map((i) => `<i class="${i < s.stars ? 'on' : ''}" style="animation-delay:${.25 + i * .3}s">★</i>`).join('')}</div>
    <table class="tbl"><tr><td>Münzen</td><td>${s.coinCount} von ${total}</td></tr><tr><td>Zeit${n.time ? tag : ''}</td><td>${time(s.time)}</td></tr>${s.bonuses.map(([a, b]) => `<tr><td>${a}</td><td>+${fmt(b)}</td></tr>`).join('')}<tr class="big"><td>Punkte${n.score ? tag : ''}</td><td>${fmt(s.score)}</td></tr></table>
    ${got.length ? `<p>Neuer Erfolg: ${got.join(', ')}</p>` : ''}${nx && !nx.ready ? `<p>Level ${nx.num} „${nx.name}“ ist freigeschaltet, wird aber noch gebaut.</p>` : ''}
    <div class="row">${nx?.ready ? '<button class="btn go" data-n>Nächstes Level</button>' : ''}<button class="btn ${nx?.ready ? '' : 'go'}" data-r>Nochmal</button><button class="btn" data-m>Hauptmenü</button></div></div></section>`,
@@ -130,18 +142,19 @@ let last = {};
 function updateHud(dt) {
   const s = stage.sim, put = (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } };
   put('sc', s.score, (v) => { $('#h-score').textContent = fmt(v); }); put('c', s.coinCount, (v) => { $('#h-coins').innerHTML = `<i class="ci"></i>${v}`; });
+  put('lv', s.lives, (v) => { $('#h-lives').innerHTML = hearts(Math.max(0, v), s.level.lives); });
   put('st', s.stars, (v) => { $('#h-stars').innerHTML = `<span class="st">${'★'.repeat(v)}<i>${'★'.repeat(3 - v)}</i></span>`; });
   put('p', Math.round(Math.min(s.s / s.def.finish, 1) * 400) / 4, (v) => { $('#h-fill').style.width = v + '%'; $('#h-pin').style.left = v + '%'; });
   const pw = [['Magnet', s.power.magnet / 9], ['Punkte × 2', s.power.double / 12], ['Schutzblase', s.power.shield ? 1 : 0]].filter((q) => q[1] > 0); put('pw', pw.map((q) => q[0] + Math.ceil(q[1] * 30)).join(), () => { $('#h-pow').innerHTML = pw.map((q) => `<div>${q[0]}<i style="width:${q[1] * 100}%"></i></div>`).join(''); });
   if (hintT > 0 && (hintT -= dt) <= 0) $('#h-hint').className = '';
 }
-let lastT = 0, fpsN = 0, fpsT = 0;
+let cpu = 0, lastT = 0, fpsN = 0, fpsT = 0;
 function loop(t) {
   requestAnimationFrame(loop); const ms = t - lastT; if (ms < 4) return; lastT = t; if (busy || !stage.env) return; const dt = Math.min(ms / 1000, .05);
   const running = !['pause', 'count', 'load'].includes(mode); if (running && !document.hidden) stage.adapt(ms);
-  if (mode === 'play') input.update(); stage.frame(dt, running);
+  const c0 = performance.now(); if (mode === 'play') input.update(); stage.frame(dt, running); cpu += performance.now() - c0;
   if (mode === 'play') { updateHud(dt); const s = stage.sim; au.ride(s.speed, s.grounded, stage.dark || 0, s.state === 'run' || s.state === 'finish'); } else au.ride(0, 1, 0, false);
-  if (S.fps) { fpsN++; fpsT += ms; if (fpsT > 500) { $('#fps').textContent = `${Math.round(fpsN * 1000 / fpsT)} Bilder/s · Schärfe ${stage.pr.toFixed(2)} · ${Math.round(stage.r.info.render.triangles / 1000)}k Dreiecke · ${stage.r.info.render.calls} Aufrufe`; fpsN = fpsT = 0; } }
+  if (S.fps) { fpsN++; fpsT += ms; if (fpsT > 500) { $('#fps').textContent = `${Math.round(fpsN * 1000 / fpsT)} Bilder/s · Rechnen ${(cpu / fpsN).toFixed(1)} ms · Schärfe ${stage.pr.toFixed(2)} · ${Math.round(stage.r.info.render.triangles / 1000)}k Dreiecke · ${stage.r.info.render.calls} Aufrufe`; fpsN = fpsT = cpu = 0; } }
 }
 async function start() {
   try { stage = new Stage($('#gl')); } catch { $('#l-text').textContent = 'Dieses Gerät kann die 3D-Grafik (WebGL 2) nicht anzeigen. Benötigt wird iPadOS 15 oder neuer.'; return; }
@@ -152,9 +165,12 @@ async function start() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); au.suspend(true); } else au.suspend(false); });
   $('#gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
   await toMenu(); requestAnimationFrame(loop); if (window.__test) window.__game = { stage, play, get mode() { return mode; } };
-  if ('serviceWorker' in navigator && !window.PSA_SINGLE && location.protocol === 'https:' || window.__sw) try {
+  navigator.storage?.persist?.().catch(() => {});
+  if (!('serviceWorker' in navigator) || window.PSA_SINGLE || !(location.protocol === 'https:' || window.__sw)) { setOffline('no'); return; }
+  navigator.serviceWorker.ready.then(async () => { const n = await caches.keys(); setOffline(n.some((k) => k.startsWith('penguin-slide-')) ? 'yes' : 'fail'); }).catch(() => setOffline('fail'));
+  try {
     let had = !!navigator.serviceWorker.controller; const r = await navigator.serviceWorker.register('sw.js'); const chk = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { updateReady = w; if (mode === 'menu') menu(); } });
     if (r.waiting && had) { updateReady = r.waiting; if (mode === 'menu') menu(); } r.addEventListener('updatefound', () => chk(r.installing)); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
-  } catch { /* ohne Offline-Speicher weiterspielen */ }
+  } catch { setOffline(navigator.serviceWorker.controller ? 'yes' : location.hostname.endsWith('.github.io') || window.__sw ? 'fail' : 'no'); }
 }
 start();

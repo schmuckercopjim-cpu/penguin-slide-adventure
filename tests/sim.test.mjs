@@ -4,18 +4,18 @@ import { Track } from '../js/world/track.js';
 import { Sim } from '../js/game/sim.js';
 import { hits } from '../js/game/colliders.js';
 import { LEVELS } from '../js/levels/index.js';
-import { PHYS as P } from '../js/config.js';
+import { PHYS as P, DIFFS } from '../js/config.js';
 import { drive } from './bot.mjs';
 
-const make = (id = 'safari-1', log = []) => { const d = LEVELS[id], t = new Track(d); return new Sim(t, d, (e, a) => log.push([e, a, Math.round(sref.s?.s ?? 0)])); };
+const make = (id = 'safari-1', log = [], lv = { ...DIFFS[1], lives: 1 }) => { const d = LEVELS[id], t = new Track(d); return new Sim(t, d, (e, a) => log.push([e, a, Math.round(sref.s?.s ?? 0)]), lv); };
 const sref = {};
 const run = (sim, fn, max = 200) => { sref.s = sim; for (let i = 0; i < max / P.step; i++) { fn && fn(sim, i); sim.step(P.step); if (sim.state !== 'run') break; } return sim; };
 
 for (const id of Object.keys(LEVELS)) {
-  test(`${id}: Testfahrer erreicht das Ziel`, () => {
-    const log = []; const sim = run(make(id, log), drive);
+  for (const lv of DIFFS) test(`${id} (${lv.name}): Testfahrer erreicht das Ziel`, () => {
+    const log = []; const sim = run(make(id, log, { ...lv, lives: 1 }), drive);
     const die = log.find((l) => l[0] === 'die');
-    console.log(id, sim.state, 's=' + sim.s.toFixed(0), 'Zeit', sim.time.toFixed(1), 'Münzen', sim.coinCount + '/' + sim.coins.length, 'Sterne', sim.stars, 'Punkte', sim.score, die ? JSON.stringify([die[1].kind, die[1].o?.t, die[1].o?.s0]) : '');
+    console.log(id, lv.name, sim.state, 's=' + sim.s.toFixed(0), 'Zeit', sim.time.toFixed(1), 'Münzen', sim.coinCount + '/' + sim.coins.length, 'Sterne', sim.stars, 'Punkte', sim.score, die ? JSON.stringify([die[1].kind, die[1].o?.t, die[1].o?.s0]) : '');
     assert.equal(sim.state, 'finish');
   });
   for (const c of LEVELS[id].checkpoints) test(`${id}: Weiterfahrt ab Checkpoint ${c}`, () => {
@@ -24,9 +24,9 @@ for (const id of Object.keys(LEVELS)) {
   });
   test(`${id}: Sprungschluchten gehen auf ganzer Breite`, () => {
     for (const g of LEVELS[id].gaps) for (const x of [-4.5, 0, 4.5]) {
-      const sim = make(id); sim.obstacles = []; sim.reset(g.from - 45);
+      for (const lv of DIFFS) { const sim = make(id, [], { ...lv, lives: 1 }); sim.obstacles = []; sim.reset(g.from - 42); sim.speed = 17 * lv.speed;
       run(sim, (q) => { q.tx = x; if (q.s > g.to + 6) q.state = 'ok'; });
-      assert.equal(sim.state, 'ok', `Schlucht ${g.from} x=${x}`);
+      assert.equal(sim.state, 'ok', `Schlucht ${g.from} x=${x} ${lv.name}`); }
     }
   });
 }
@@ -48,4 +48,15 @@ test('Schutzblase fängt genau einen Zusammenstoß ab', () => {
 test('Münzen und Sterne liegen nicht in Felsen', () => {
   const sim = make();
   for (const c of [...sim.coins, ...sim.items]) for (const o of sim.obstacles) if (!o.v) for (const k of o.cols) assert.ok(!hits(k, c.s, c.x, c.h - .2, .35, .5), `${c.t || 'Münze'} s=${c.s.toFixed(0)} in ${o.t} ${o.s0}`);
+});
+
+test('Leben: Leicht 3, Mittel 2, Schwer 1 – erst dann Game Over', () => {
+  for (const lv of DIFFS) { const log = [], sim = make('safari-1', log, lv); for (let i = 0; i < 120 / P.step && !(sim.lives <= 0 && sim.deadTime > 3); i++) sim.step(P.step); assert.equal(log.filter((l) => l[0] === 'die').length, lv.lives, lv.name); assert.equal(log.filter((l) => l[0] === 'revive').length, lv.lives - 1); assert.notEqual(sim.state, 'run'); }
+});
+test('Nach einem verlorenen Leben kommt man von jeder Stelle aus ins Ziel', () => {
+  const fail = [];
+  for (const lv of DIFFS) for (let s = 40; s < 1640; s += 40) {
+    const sim = make('safari-1', [], { ...lv, lives: 2 }); sim.reset(s); sim.die('crash', { x: 1 }); for (let i = 0; i < 300 && sim.state !== 'run'; i++) sim.step(P.step); assert.equal(sim.state, 'run'); sim.lives = 1; run(sim, (q, i) => { drive(q, i); if (q.s > s + 130) q.state = 'ok'; }); if (!['ok', 'finish'].includes(sim.state)) fail.push(`${lv.name} ${s} → ${sim.state} ${sim.s.toFixed(0)}`);
+  }
+  assert.deepEqual(fail, []);
 });

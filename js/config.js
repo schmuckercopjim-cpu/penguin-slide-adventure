@@ -1,5 +1,5 @@
 // Zentrale Konfiguration. Bei jeder Änderung am Spiel VERSION erhöhen (gleich wie in sw.js).
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const PHYS = {
   step: 1 / 120,        // fester Rechenschritt: bei 36 m/s nur 0,3 m Weg – nichts wird übersprungen
@@ -13,6 +13,13 @@ export const PHYS = {
 };
 
 export const SCORE = { coin: 10, star: 250, diamond: 150, chest: 500, near: 50, perfect: 200, streak: 150, allCoins: 1000, clean: 1000, meter: 1 };
+
+// Schwierigkeit: Leben, Tempo, Punkte. checkpoint = nach dem Game Over ab Checkpoint weiter
+export const DIFFS = [
+  { id: 'easy', name: 'Leicht', lives: 3, speed: 0.9, mult: 1, checkpoint: true, text: 'Etwas langsamer. Nach dem Game Over geht es ab dem Checkpoint weiter.' },
+  { id: 'mid', name: 'Mittel', lives: 2, speed: 1, mult: 1.5, checkpoint: false, text: 'Normales Tempo. Punkte zählen 1,5-fach.' },
+  { id: 'hard', name: 'Schwer', lives: 1, speed: 1.12, mult: 2, checkpoint: false, text: 'Schneller und ohne zweite Chance. Punkte zählen doppelt.' },
+];
 
 // ready:false = noch nicht gebaut, wird im Menü ehrlich als „in Arbeit“ angezeigt.
 export const WORLDS = [

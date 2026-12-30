@@ -18,9 +18,9 @@ export function makeColliders(o) {
     case 'spire': return [cyl(s, x, 0.7, -1, 3)];
     case 'log': return [box(s, x, 0.35, o.w / 2, -1, 0.72)];
     case 'weed': return [cyl(s, x, 0.75, 0, 1.6)];
-    case 'zebra': return [box(s, x, 0.3, 0.95, 0, 1.75)];
+    case 'zebra': return [box(s, x - d * 0.1, 0.3, 0.72, 0, 1.75), box(s, x + d * 1.1, 0.15, 0.3, 1.3, 2)];
     case 'calf': return [box(s, x, 0.45, 0.9, 0, 1.9)];
-    case 'giraffe': return [cyl(s, x, 0.9, 0, 5), box(s, x + d * 6.5, 0.28, 6, 1.12, 2.6)];
+    case 'giraffe': return [box(s, x, 0.45, 0.9, 0, 5), box(s, x + d * 7.5, 0.22, 3.1, 1.18, 1.7)];
     case 'elephant': return [box(s, x - d * 1.45, 0.75, 0.33, 0, 2), box(s, x + d * 1.45, 0.75, 0.33, 0, 2), box(s, x, 0.8, 1.8, 2, 4.4), cyl(s, x + d * 3.5, 0.3, 0, 3)];
   }
   return [];
@@ -29,5 +29,5 @@ export function makeColliders(o) {
 export function triggerDist(o) {
   if (o.t === 'elephant' || o.t === 'calf') return 60;
   const aim = o.aim ?? ((o.id * 37) % 5 - 2) * 0.9;
-  return Math.min(75, 23 * Math.abs(o.x0 - aim) / Math.abs(o.v));
+  return Math.min(75, 23 * (o.k || 1) * Math.abs(o.x0 - aim) / Math.abs(o.v));
 }

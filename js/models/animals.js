@@ -36,9 +36,9 @@ function lib() {
   const zLeg = mesh([cap([0, 0, 0], [0, -.5, 0], .14, .075, W), cap([0, -.5, 0], [0, -.95, 0], .075, .06, W), ball(0, -1.02, 0, [.085, .07, .085], K)], { blend: .06, cell: .045 });
   // Giraffe mit quer über die Bahn gestrecktem Hals
   const Y = '#f2d9a4';
-  const gBody = mesh([ball(-.3, 3, 0, [1.05, .68, .58], Y), ball(.45, 3.2, 0, [.72, .74, .54], Y), cap([.75, 3.5, 0], [2.6, 3.0, 0], .42, .32, Y), cap([2.6, 3.0, 0], [4.6, 1.95, 0], .32, .26, Y), cap([4.6, 1.95, 0], [9.6, 1.62, 0], .26, .21, Y), ball(10, 1.66, 0, [.36, .27, .24], Y), cap([10.1, 1.62, 0], [10.6, 1.5, 0], .2, .15, '#d9b98a'), ball(10.72, 1.48, 0, [.12, .12, .14], '#7b5a42'),
-    cap([9.85, 1.85, .1], [9.75, 2.12, .12], .045, .04, '#6b4a33'), ball(9.75, 2.15, .12, .065, K), cap([9.85, 1.85, -.1], [9.75, 2.12, -.12], .045, .04, '#6b4a33'), ball(9.75, 2.15, -.12, .065, K),
-    cap([9.75, 1.75, .18], [9.55, 1.82, .42], .07, .04, Y), cap([9.75, 1.75, -.18], [9.55, 1.82, -.42], .07, .04, Y), cap([1.2, 3.86, 0], [4.6, 2.24, 0], .06, .05, '#8b5a32', { blend: .06 }), cap([4.6, 2.24, 0], [9.5, 1.86, 0], .05, .04, '#8b5a32', { blend: .06 }), cap([-1.25, 3.1, 0], [-1.45, 2, 0], .06, .05, Y), ball(-1.46, 1.85, 0, [.09, .2, .09], K)], { blend: .2, cell: .115 });
+  const gBody = mesh([ball(-.3, 3, 0, [1.05, .68, .58], Y), ball(.45, 3.2, 0, [.72, .74, .54], Y), cap([.75, 3.5, 0], [2.6, 3.0, 0], .42, .32, Y), cap([2.6, 3.0, 0], [4.4, 1.62, 0], .32, .25, Y), cap([4.4, 1.62, 0], [9.6, 1.36, 0], .25, .2, Y), ball(10, 1.4, 0, [.36, .27, .24], Y), cap([10.1, 1.36, 0], [10.6, 1.26, 0], .2, .15, '#d9b98a'), ball(10.72, 1.25, 0, [.12, .12, .14], '#7b5a42'),
+    cap([9.85, 1.6, .1], [9.75, 1.87, .12], .045, .04, '#6b4a33'), ball(9.75, 1.9, .12, .065, K), cap([9.85, 1.6, -.1], [9.75, 1.87, -.12], .045, .04, '#6b4a33'), ball(9.75, 1.9, -.12, .065, K),
+    cap([9.75, 1.5, .18], [9.55, 1.57, .42], .07, .04, Y), cap([9.75, 1.5, -.18], [9.55, 1.57, -.42], .07, .04, Y), cap([1.2, 3.86, 0], [4.4, 1.88, 0], .06, .05, '#8b5a32', { blend: .06 }), cap([4.4, 1.88, 0], [9.5, 1.6, 0], .05, .04, '#8b5a32', { blend: .06 }), cap([-1.25, 3.1, 0], [-1.45, 2, 0], .06, .05, Y), ball(-1.46, 1.85, 0, [.09, .2, .09], K)], { blend: .2, cell: .115 });
   const gLeg = mesh([cap([0, 0, 0], [0, -1.35, 0], .26, .13, Y), cap([0, -1.35, 0], [0, -2.6, 0], .13, .1, Y), ball(0, -2.7, 0, [.15, .12, .15], '#4a3627')], { blend: .1, cell: .075 });
   // Erdmännchen am Streckenrand
   const B = '#c89a62';
@@ -50,10 +50,11 @@ function lib() {
 export const disposeAnimalsNever = true; // Tiere bleiben im Speicher, sie werden in mehreren Leveln gebraucht
 
 function rig(body, legG, mat, legs) {
-  const g = new THREE.Group(), add = (geo, p) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+  // root wird von außen auf die Strecke gesetzt, g darin animiert – nie beides am selben Objekt (sonst kippt das Tier um)
+  const root = new THREE.Group(), g = new THREE.Group(); root.add(g); const add = (geo, p) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
   add(body, g);
   const L = legs.map(([x, y, z]) => { const m = add(legG, g); m.position.set(x, y, z); return m; });
-  return { g, L, add };
+  return { root, g, L, add };
 }
 const eye = (g, x, y, z, r) => { const l = lib(); for (const s of [-1, 1]) { const e = new THREE.Mesh(l.eyeG, l.eyeM); e.scale.setScalar(r); e.position.set(x, y, z * s); g.add(e); } };
 
@@ -62,14 +63,14 @@ export function elephant(scale = 1) {
   const ears = [-1, 1].map((s) => { const p = new THREE.Group(); p.position.set(2.15, 4.25, s * .62); r.g.add(p); const e = r.add(l.ear, p); e.position.set(-.45, 0, 0); return { p, s }; });
   for (const s of [-1, 1]) { const t = new THREE.Mesh(l.tusk, l.eyeWhite || (l.eyeWhite = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35 }))); t.position.set(2.9, 3.2, s * .36); t.castShadow = true; r.g.add(t); }
   eye(r.g, 2.95, 3.95, .6, .085); r.g.scale.setScalar(scale);
-  return { g: r.g, update(t, moving) { const w = moving ? 1 : 0; r.L.forEach((m, i) => { m.rotation.z = Math.sin(t * 2.6 + (i === 0 || i === 3 ? 0 : 3.1)) * .1 * w; }); for (const { p, s } of ears) p.rotation.y = s * (.45 + Math.sin(t * 2.1) * .3); r.g.position.y += Math.abs(Math.sin(t * 2.6)) * .04 * w; } };
+  return { g: r.root, update(t, moving) { const w = moving ? 1 : 0; r.L.forEach((m, i) => { m.rotation.z = Math.sin(t * 2.6 + (i === 0 || i === 3 ? 0 : 3.1)) * .1 * w; }); for (const { p, s } of ears) p.rotation.y = s * (.45 + Math.sin(t * 2.1) * .3); r.g.position.y = Math.abs(Math.sin(t * 2.6)) * .04 * w; } };
 }
 export function zebra() {
   const l = lib(), r = rig(l.zBody, l.zLeg, l.zebra, [[-.68, 1.1, .17], [-.68, 1.1, -.17], [.42, 1.1, .16], [.42, 1.1, -.16]]); eye(r.g, 1.12, 1.97, .125, .035);
-  return { g: r.g, update(t, moving) { const w = moving ? 1 : 0; r.L.forEach((m, i) => { m.rotation.z = Math.sin(t * 11 + [0, .6, 3.1, 3.7][i]) * .6 * w; }); r.g.position.y += Math.abs(Math.sin(t * 11)) * .13 * w; r.g.rotation.z = Math.sin(t * 11 + 1) * .05 * w; } };
+  return { g: r.root, update(t, moving) { const w = moving ? 1 : 0; r.L.forEach((m, i) => { m.rotation.z = Math.sin(t * 11 + [0, .6, 3.1, 3.7][i]) * .6 * w; }); r.g.position.y = Math.abs(Math.sin(t * 11)) * .13 * w; r.g.rotation.z = Math.sin(t * 11 + 1) * .05 * w; } };
 }
 export function giraffe() {
-  const l = lib(), r = rig(l.gBody, l.gLeg, l.giraffe, [[-.85, 2.8, .3], [-.85, 2.8, -.3], [.7, 2.85, .28], [.7, 2.85, -.28]]); eye(r.g, 10.12, 1.74, .22, .055);
-  return { g: r.g, update(t) { r.g.rotation.x = Math.sin(t * 1.1) * .012; } };
+  const l = lib(), r = rig(l.gBody, l.gLeg, l.giraffe, [[-.85, 2.8, .3], [-.85, 2.8, -.3], [.7, 2.85, .28], [.7, 2.85, -.28]]); eye(r.g, 10.12, 1.48, .22, .055);
+  return { g: r.root, update(t) { r.g.rotation.x = Math.sin(t * 1.1) * .004; } };
 }
 export function meerkat() { const l = lib(), m = new THREE.Mesh(l.meer, l.plain); m.castShadow = true; return m; }

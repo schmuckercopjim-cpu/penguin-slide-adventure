@@ -1,5 +1,5 @@
 // Spiellogik und Fahrphysik – komplett ohne Grafik. Grafik und Ton hören über `emit` zu.
-import { PHYS as P, SCORE } from '../config.js';
+import { PHYS as P, SCORE, DIFFS } from '../config.js';
 import { clamp, damp } from '../util.js';
 import { hits, makeColliders, triggerDist } from './colliders.js';
 
@@ -13,11 +13,12 @@ export function expandCoins(def) {
 }
 
 export class Sim {
-  constructor(track, def, emit = () => {}) {
+  constructor(track, def, emit = () => {}, level = DIFFS[1]) {
+    this.level = level; this.lives = level.lives;
     this.track = track; this.def = def; this.emit = emit;
     this.coins = expandCoins(def);
     this.items = def.items.map((i) => ({ ...i, taken: false }));
-    this.obstacles = def.obstacles.map((o, id) => { const cs = makeColliders(o); return { ...o, id, x0: o.x, s0: o.s, time: 0, cols: cs, rel: cs.map((c) => [c.s - o.s, c.x - o.x]), passed: false, dead: false }; });
+    this.obstacles = def.obstacles.map((o, id) => { const cs = makeColliders(o); return { ...o, id, k: level.speed, x0: o.x, s0: o.s, time: 0, cols: cs, rel: cs.map((c) => [c.s - o.s, c.x - o.x]), passed: false, dead: false }; });
     this.score = 0; this.coinCount = 0; this.stars = 0; this.diamonds = 0; this.chest = false;
     this.time = 0; this.crashes = 0; this.streak = 0; this.checkpoint = 0; this.power = { magnet: 0, double: 0, shield: false };
     this.reset(0);
@@ -29,12 +30,13 @@ export class Sim {
   }
   /** vom letzten Checkpoint weiter */
   resume() {
+    this.lives = this.level.lives;
     const s = this.checkpoint;
     for (const o of this.obstacles) if (o.s0 > s) { o.x = o.x0; o.time = 0; o.passed = false; o.dead = false; this.place(o); }
     this.streak = 0; this.power = { magnet: 0, double: 0, shield: false };
     this.reset(s);
   }
-  add(points, label) { const p = points * (this.power.double > 0 ? 2 : 1); this.score += p; if (label) this.emit('bonus', { label, p }); return p; }
+  add(points, label) { const p = Math.round(points * this.level.mult * (this.power.double > 0 ? 2 : 1)); this.score += p; if (label) this.emit('bonus', { label, p }); return p; }
   /** dx in Metern (Finger), hold -1..1 (Tasten / Steuerflächen) */
   moveBy(dx) { this.tx += dx; }
   jump() { this.jumpBuf = 0.14; }
@@ -47,7 +49,7 @@ export class Sim {
     this.time += st === 'run' ? dt : 0;
     const s0 = this.s, prog = clamp(this.s / this.def.finish, 0, 1), [v0, v1] = this.def.speed;
     // Tempo: Grundtempo steigt im Level, Gefälle beschleunigt
-    let want = v0 + (v1 - v0) * prog + (T.slope(this.s) - 0.1) * 34;
+    let want = (v0 + (v1 - v0) * prog) * this.level.speed + (T.slope(this.s) - 0.1) * 34;
     if (st === 'finish') want = 4;
     this.speed = damp(this.speed, clamp(want, st === 'finish' ? 0 : Math.min(P.minSpeed, v0), P.maxSpeed), st === 'finish' ? 1.1 : 0.8, dt);
     this.s += this.speed * dt;
@@ -121,7 +123,7 @@ export class Sim {
     }
     for (const c of this.def.checkpoints) if (s0 < c && this.s >= c && this.checkpoint < c) { this.checkpoint = c; this.emit('checkpoint'); }
     for (const [hs, id] of this.def.hints) if (s0 < hs && this.s >= hs) this.emit('hint', id);
-    if (Math.floor(this.s / 10) > Math.floor(s0 / 10)) this.score += 10 * SCORE.meter;
+    if (Math.floor(this.s / 10) > Math.floor(s0 / 10)) this.score += Math.round(10 * SCORE.meter * this.level.mult);
     if (this.s >= this.def.finish) this.finish();
   }
   collect(dt) {
@@ -149,12 +151,13 @@ export class Sim {
     }
   }
   die(kind, o) {
-    this.state = kind; this.crashes++; this.streak = 0; this.deadTime = 0;
+    this.state = kind; this.crashes++; this.lives--; this.deadObs = o || null; this.streak = 0; this.deadTime = 0;
     if (kind === 'crash') { this.vy = 6; this.speed *= -0.16; this.vx = (this.x - o.x) * 1.5; } else this.speed *= 0.15;
     this.emit('die', { kind, o });
   }
   stepDead(dt) {
     this.deadTime += dt; this.moveObstacles(dt);
+    if (this.lives > 0 && this.deadTime > 1.5) { this.revive(); return; }
     this.s += this.speed * dt; this.speed = damp(this.speed, 0, 3, dt); this.vy -= P.gravity * dt; this.y += this.vy * dt;
     if (this.state === 'crash') {
       this.x += this.vx * dt; this.vx = damp(this.vx, 0, 4, dt);
@@ -162,13 +165,20 @@ export class Sim {
       if (this.y < f) { this.y = f; this.vy = this.vy < -3 ? -this.vy * 0.35 : 0; }
     } else this.y = Math.max(this.y, -13);
   }
+  /** Nächstes Leben: gleich an Ort und Stelle weiter, kurz unverwundbar. Bei Schluchten mit genug Anlauf davor. */
+  revive() {
+    let s = this.s; for (const g of this.track.gaps) if (s > g.from - 42 && s < g.to + 4) s = g.from - 42;
+    if (this.deadObs) this.deadObs.dead = true;
+    for (const o of this.obstacles) if (o.s0 > s) o.passed = false;
+    this.power = { magnet: 0, double: 0, shield: false }; this.reset(s); this.speed = 17 * this.level.speed; this.invul = 2.2; this.emit('revive');
+  }
   finish() {
     this.state = 'finish'; this.tx = 0;
     const total = this.coins.length;
     this.bonuses = [];
     if (this.coinCount >= total * 0.9) { this.score += SCORE.allCoins; this.bonuses.push(['90 % der Münzen', SCORE.allCoins]); }
     if (!this.crashes) { this.score += SCORE.clean; this.bonuses.push(['Ohne Zusammenstoß', SCORE.clean]); }
-    const tb = Math.max(0, Math.round((this.def.finish / 17 - this.time) * 20)); if (tb) { this.score += tb; this.bonuses.push(['Zeitbonus', tb]); }
+    const tb = Math.max(0, Math.round((this.def.finish / 17 - this.time) * 20 * this.level.mult)); if (tb) { this.score += tb; this.bonuses.push(['Zeitbonus', tb]); }
     this.emit('finish');
   }
 }

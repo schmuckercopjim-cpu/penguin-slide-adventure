@@ -40,7 +40,7 @@ export default {
     // 6 – Tunnel mit Wandfahrt
     { t: 'spire', s: 982, x: 0 }, { t: 'spire', s: 1004, x: -4 }, { t: 'spire', s: 1006, x: 3 }, { t: 'spire', s: 1030, x: 0 }, { t: 'spire', s: 1031.5, x: 2.4 }, { t: 'spire', s: 1056, x: -2.6 },
     // 7 – zurück in der Savanne
-    { t: 'log', s: 1142, x: 2.6, w: 5.4 }, { t: 'zebra', s: 1166, x: -9, v: 4.2 }, { t: 'zebra', s: 1176, x: 9, v: -4.2 }, { t: 'mound', s: 1198, x: 0 },
+    { t: 'log', s: 1142, x: 2.6, w: 5.4 }, { t: 'zebra', s: 1166, x: -9, v: 4.2 }, { t: 'zebra', s: 1176, x: 9, v: -4.2 }, { t: 'mound', s: 1201, x: 0 },
     { t: 'weed', s: 1218, x: 9, v: -6.5 }, { t: 'weed', s: 1232, x: -9, v: 6.5 }, { t: 'rock', s: 1264, x: -2.4, r: 1.3 }, { t: 'rock', s: 1286, x: -3 },
     { t: 'giraffe', s: 1312, x: 7.6, dir: -1 }, { t: 'log', s: 1338, x: 0, w: 10.6 },
     // 8 – große Schlucht, Schlussabfahrt

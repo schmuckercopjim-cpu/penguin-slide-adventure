@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies 3D-Rodelspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung, offline spielbar.
 
-**Stand: Version 0.1.0 – Safari Level 1 ist vollständig spielbar.** Die übrigen 14 Level sind im Menü ehrlich als „In Arbeit“ markiert.
+**Stand: Version 0.2.0 – Safari Level 1 ist vollständig spielbar.** Die übrigen 14 Level sind im Menü ehrlich als „In Arbeit“ markiert.
 
 ## Als App installieren (iPad)
 Voraussetzung: Das Projekt ist über GitHub Pages veröffentlicht (siehe unten).
@@ -10,6 +10,18 @@ Voraussetzung: Das Projekt ist über GitHub Pages veröffentlicht (siehe unten).
 2. Über das Pinguin-Symbol starten: Vollbild, auch im Flugmodus.
 
 Updates werden im Hintergrund geladen; im Hauptmenü erscheint dann „Neue Version installieren“.
+
+## Schwierigkeit und Leben
+| Stufe | Leben | Tempo | Punkte | Nach dem Game Over |
+|---|---|---|---|---|
+| Leicht | 3 | 90 % | × 1 | ab dem letzten Checkpoint |
+| Mittel | 2 | 100 % | × 1,5 | von vorne |
+| Schwer | 1 | 112 % | × 2 | von vorne |
+
+Nach einem verlorenen Leben geht es an Ort und Stelle weiter (kurz unverwundbar, bei Schluchten mit Anlauf davor).
+
+## Offline
+Nach dem ersten Öffnen mit Internet liegt das ganze Spiel auf dem Gerät. SETTINGS → „Offline spielen“ zeigt, ob es bereit ist.
 
 ## Steuerung
 | | iPad | Tastatur |
@@ -23,7 +35,7 @@ Unter SETTINGS lassen sich stattdessen große Steuerflächen einschalten („Tas
 
 ## iPad-Kompatibilität
 Ausgelegt auf das **iPad 6** (A10, 2 GB RAM, 2048 × 1536, 60 Hz) wie Snake Adventure und Pfoten-Patrouille. Benötigt Safari mit WebGL 2 (iPadOS 15 oder neuer). Neuere iPads laufen ebenso. Die Grafik-Einstellung „Auto“ senkt zuerst die Schärfe und dann Schatten/Gras, falls das Gerät nicht nachkommt.
-**Auf einem echten iPad noch nicht getestet** – siehe TEST_REPORT.md.
+Stand der iPad-Tests: siehe TEST_REPORT.md.
 
 ## Entwicklung
 Kein Build-Schritt, keine Installation: HTML, CSS und JavaScript-Module, three.js liegt im Ordner.
@@ -31,6 +43,7 @@ Kein Build-Schritt, keine Installation: HTML, CSS und JavaScript-Module, three.j
 python3 -m http.server 8080      # dann http://localhost:8080 öffnen
 npm test                         # Physik- und Level-Tests (Node 20+)
 node tests/browser.mjs <Pfad zu playwright/index.mjs> http://localhost:8080/
+node tests/visible.mjs <Pfad zu playwright/index.mjs>     # Trefferzonen = sichtbare Modelle? (Server auf 8099)
 ```
 
 ## Veröffentlichen (GitHub Pages)

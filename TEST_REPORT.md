@@ -1,11 +1,12 @@
-# Testbericht – Version 0.1.0 (30.12.2026)
+# Testbericht – Version 0.2.0 (30.12.2026)
 
-## Automatisch getestet (Node, ohne Grafik) – 9 von 9 bestanden
-Testfahrer erreicht das Ziel (73,8 s, 243 von 274 Münzen, 3 Sterne) · Weiterfahrt ab beiden Checkpoints · beide Schluchten auf ganzer Breite überspringbar · ohne Lenken endet die Fahrt am Hindernis · kein Durchfahren von Hindernissen bei 80 m/s · Ducken unter der Giraffe · Schutzblase · Münzen liegen nicht in Felsen.
+## Automatisch getestet (Node, ohne Grafik) – 13 von 13 bestanden
+Testfahrer erreicht auf allen drei Stufen das Ziel (81 / 74 / 66 s) · beide Checkpoints · beide Schluchten auf ganzer Breite und in jedem Tempo, auch nach einem verlorenen Leben · 3/2/1 Leben bis zum Game Over · Weiterfahrt nach Lebensverlust von 40 Stellen je Stufe · kein Durchfahren bei 80 m/s · Ducken unter der Giraffe · Schutzblase · Münzen liegen nicht in Felsen.
 
-## Im Browser getestet (Chromium, Software-Grafik, 1024 × 768) – 16 von 16 bestanden
-Start · Welt- und Level-Auswahl · unfertige Level starten nicht · Einstellungen · Lenken, Springen, Ducken per simulierter Berührung · Pause/Fortsetzen · Zusammenstoß und Neustart · komplettes Level bis zum Ziel · Spielstand nach Neuladen · Hochformat · Offline-Start · keine Konsolenfehler.
-Für das Tempo war das Zeichnen während der langen Fahrt abgeschaltet; Bilder wurden an über 15 Stellen einzeln gerendert und angesehen.
+## Im Browser getestet (Chromium, Software-Grafik) – 17 von 17 bestanden
+Menüs, Schwierigkeitswahl, Touch, Pause, Game Over, Lebensverlust, komplettes Level, Speichern, Hochformat, Offline-Start samt Level ohne Internet, keine Konsolenfehler.
+**Trefferzonen:** 2282 Situationen verglichen, 0 unsichtbare Treffer (Version 0.1.0: 195).
 
-## Tatsächlich auf dem iPad getestet
-**Noch nichts.** Offen: Safari-Start, Bildrate (SETTINGS → „Bildrate anzeigen“), Wischgesten, Ton, Vollbild vom Home-Bildschirm, Wärme nach 10 Minuten.
+## Tatsächlich auf dem iPad getestet (iPad 6, iPadOS 17.7.11, durch den Nutzer)
+* 0.1.0: Start, Menü, Einstellungen und Level laufen. 34 Bilder/s in den Einstellungen bei Schärfe 0,80. Unsichtbare Hindernisse gemeldet.
+* 0.2.0: noch nicht getestet. Offen: Bildrate, behobene Hindernisse, Offline-Start im Flugmodus, Ton, Wärme.

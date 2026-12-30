@@ -7,9 +7,9 @@ import { col } from '../models/sdf.js';
 import * as P from '../models/props.js';
 
 export const THEMES = {
-  safari: { sky: ['#3a74b8', '#ffc98c', '#ff7a35'], fog: '#f2b27c', sun: '#ffcf92', sunC: '#ff9c45', sunI: 3.4, sunDir: [.42, .42, -1], skySun: [.24, .155, -1], hemi: ['#ffd9b0', '#9a6a3c', 1.55], near: 45, far: 330, exposure: 1.02, music: 'safari',
+  safari: { sky: ['#3a74b8', '#ffc98c', '#ff7a35'], fog: '#f2b27c', sun: '#ffcf92', sunC: '#ff9c45', sunI: 3.4, sunDir: [.42, .42, -1], skySun: [.24, .155, -1], hemi: ['#ffd9b0', '#a87a4e', 2.35], near: 45, far: 330, exposure: 1.02, music: 'safari',
     path: '#cda377', path2: '#a97e55', bank: '#bd9355', grass: '#c79a45', grass2: '#a97a32', cliff: ['#9a6347', '#c99a70', '#74483a'] },
-  winter: { sky: ['#2d74c9', '#bfe2ff', '#ffe9d2'], fog: '#cfe5fa', sun: '#fff0d8', sunI: 3, sunDir: [.6, .6, -.5], hemi: ['#dcecff', '#a9bfe0', 1.5], near: 50, far: 340, exposure: .95, music: 'menu',
+  winter: { sky: ['#2d74c9', '#bfe2ff', '#ffe9d2'], fog: '#cfe5fa', sun: '#fff0d8', sunI: 3, sunDir: [.6, .6, -.5], hemi: ['#dcecff', '#b4c8e6', 2.3], near: 50, far: 340, exposure: .95, music: 'menu',
     path: '#d5e8fb', path2: '#b9d6f2', bank: '#f2f8ff', grass: '#f6faff', grass2: '#dfecfa', cliff: ['#7f9cc0', '#cfe3f7', '#5a7aa5'] },
 };
 const CH = 80;
@@ -46,7 +46,7 @@ void main(){ vec3 v=normalize(d); float y=max(v.y,0.), s=max(dot(v,sd),0.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
-    this.skyMesh = new THREE.Mesh(this.keep(new THREE.SphereGeometry(10, 32, 20)), this.keep(m)); this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = -10; this.group.add(this.skyMesh);
+    this.skyMesh = new THREE.Mesh(this.keep(new THREE.SphereGeometry(10, 64, 40)), this.keep(m)); this.skyLive = m; this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = -10; this.group.add(this.skyMesh);
     // Ferne Berge als echte Körper rund um den Horizont
     this.far = new THREE.Group(); this.group.add(this.far);
     const winter = this.def.theme === 'winter', R = rng(77), fog = col(T.fog), base = col(winter ? '#3f65a0' : '#9a6a6a'), top = col(winter ? '#ffffff' : '#c08a72'), pos = [], clr = [], idx = [], N = 220, rows = 9;
@@ -66,12 +66,20 @@ void main(){ vec3 v=normalize(d); float y=max(v.y,0.), s=max(dot(v,sd),0.);
     const g = this.keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(clr, 3)); g.setIndex(idx); g.computeVertexNormals();
     const fm = this.keep(new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); const M = new THREE.Mesh(g, fm); M.frustumCulled = false; M.renderOrder = -9; this.far.add(M);
   }
+  /** Himmel einmalig in ein Bild rechnen: Wolken je Bildpunkt neu zu berechnen bremst ältere iPads stark. */
+  bakeSky(r) {
+    const rt = this.keep(new THREE.WebGLRenderTarget(2048, 1024, { type: THREE.HalfFloatType, depthBuffer: false })), m = this.skyLive.clone(); m.uniforms = this.skyLive.uniforms; m.side = THREE.DoubleSide; m.depthTest = false;
+    m.vertexShader = 'varying vec3 d; void main(){ d=position; gl_Position=vec4(uv*2.-1.,0.,1.); }';
+    const s = new THREE.Scene(), q = new THREE.Mesh(this.skyMesh.geometry, m); q.frustumCulled = false; s.add(q); const old = r.getRenderTarget(); r.setRenderTarget(rt); r.render(s, new THREE.Camera()); r.setRenderTarget(old); m.dispose();
+    this.skyMesh.material = this.keep(new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { map: { value: rt.texture } }, vertexShader: 'varying vec2 u; void main(){ u=uv; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
+      fragmentShader: 'varying vec2 u; uniform sampler2D map; void main(){ gl_FragColor=vec4(texture2D(map,u).rgb,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+  }
   *terrain() {
     const t = this.track, T = this.T, winter = this.def.theme === 'winter';
     const half = [0, 1.4, 2.8, 4.2, 5.4, 6.3, 7.2, 7.9, EDGE, 9.6, 11, 13, 15.5, 19, 23, 28, 35, 44, 56, 72, 94, 125], X = [...half.slice(1).map((v) => -v).reverse(), ...half];
     const [map, nm] = P.groundTex(winter ? 'snow' : 'sand'); this.keep(map); this.keep(nm);
     const mat = this.keep(new THREE.MeshLambertMaterial({ vertexColors: true, map, normalMap: nm, normalScale: new THREE.Vector2(.7, .7) }));
-    this.groundMap = [map, nm];
+    this.groundMap = [map, nm]; this.reliefMats = [mat];
     const c = { p: col(T.path), p2: col(T.path2), b: col(T.bank), g: col(T.grass), g2: col(T.grass2), cl: T.cliff.map(col) }, v = {}, a = {}, b = {}, d = {}, e = {}, q = [0, 0, 0], q2 = [0, 0, 0];
     for (let ci = 0; ci < this.chunks.length; ci++) {
       const s0 = ci * CH, s1 = Math.min(s0 + CH, this.def.length), S = []; for (let s = s0; s <= s1 + .01; s += 2) S.push([s, 0]);
@@ -98,7 +106,7 @@ void main(){ vec3 v=normalize(d); float y=max(v.y,0.), s=max(dot(v,sd),0.);
   /** Röhre: Decke innen, Felshügel außen, Portale, leuchtende Kristalle */
   tunnel(tn) {
     const t = this.track, R = tn.r, a0 = EDGE / R, rockA = col(this.T.cliff[2]).map((v) => v * .72), rockB = col(this.T.cliff[0]), v = {}, M = 20;
-    const [map, nm] = this.groundMap, mat = this.keep(new THREE.MeshLambertMaterial({ vertexColors: true, map, normalMap: nm, side: THREE.DoubleSide }));
+    const [map, nm] = this.groundMap, mat = this.keep(new THREE.MeshLambertMaterial({ vertexColors: true, map, normalMap: nm, side: THREE.DoubleSide })); this.reliefMats.push(mat); mat.userData.nm = nm;
     const ringPt = (s, ang, r) => { const th = t.theta(s), X = Math.sin(ang) * r, Y = R - Math.cos(ang) * r; return [t.at(t.px, s) + Math.cos(th) * X, t.baseY(s) + Y, t.at(t.pz, s) + Math.sin(th) * X]; };
     const build = (S, f, inner) => {
       const pos = [], clr = [], uv = [], idx = [], W = M + 1;
@@ -169,7 +177,7 @@ void main(){ vec3 v=normalize(d); float y=max(v.y,0.), s=max(dot(v,sd),0.);
     });
     this.rocks = rocks; this.vc = vc; this.setQuality(this.quality);
   }
-  setQuality(q) { this.quality = q; }
+  setQuality(q) { this.quality = q; for (const m of this.reliefMats) { const n = q === 'fast' ? null : this.groundMap[1]; if (m.normalMap !== n) { m.normalMap = n; m.needsUpdate = true; } } }
   update(dt, s, camPos) {
     this.time += dt; this.wind.value = this.time; this.far.position.set(camPos.x, camPos.y - 24, camPos.z);
     const c = Math.floor(s / CH); this.chunks.forEach((g, i) => { g.visible = i >= c - (s % CH < 22 ? 1 : 0) && i <= c + 4; });

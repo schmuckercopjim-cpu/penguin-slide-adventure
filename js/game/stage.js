@@ -11,7 +11,7 @@ import { PHYS } from '../config.js';
 import { clamp, damp, lerp, smooth, rng } from '../util.js';
 
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-const t1 = V(), t2 = V(), t3 = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+const t2c = new THREE.Color(), t1 = V(), t2 = V(), t3 = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 
 export class Stage {
   constructor(canvas) {
@@ -19,8 +19,8 @@ export class Stage {
     r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 4 / 3, .2, 900);
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true; const sc = this.sun.shadow; sc.mapSize.set(1024, 1024); sc.bias = -.0012; sc.normalBias = .05; Object.assign(sc.camera, { left: -26, right: 26, top: 34, bottom: -26, near: 1, far: 130 });
-    this.hemi = new THREE.HemisphereLight('#fff', '#888', 1); this.lamp = new THREE.PointLight('#ffc98a', 0, 34, 1.3);
-    this.scene.add(this.sun, this.sun.target, this.hemi, this.lamp);
+    this.hemi = new THREE.HemisphereLight('#fff', '#888', 1);
+    this.scene.add(this.sun, this.sun.target, this.hemi);
     this.fx = new Particles(); this.scene.add(this.fx.mesh);
     this.penguin = new Penguin(); this.scene.add(this.penguin.root);
     const bc = document.createElement('canvas'); bc.width = bc.height = 64; const g = bc.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 31); gr.addColorStop(0, 'rgba(20,10,5,.62)'); gr.addColorStop(1, 'rgba(20,10,5,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
@@ -33,7 +33,7 @@ export class Stage {
     this.quality = 'auto'; this.pr = 1.5; this.ft = 16; this.slow = 0; this.t = 0; this.shake = 0; this.events = {};
     this.resize();
   }
-  setQuality(q) { this.quality = q; this.pr = q === 'fast' ? 1 : q === 'sharp' ? 2 : 1.5; this.r.shadowMap.autoUpdate = true; this.sun.castShadow = q !== 'fast'; this.env?.setQuality(q); this.resize(); }
+  setQuality(q) { this.quality = q; this.pr = q === 'fast' ? 1 : q === 'sharp' ? 2 : 1.5; this.r.shadowMap.autoUpdate = true; this.sun.castShadow = q !== 'fast'; this.lite = q === 'fast'; this.env?.setQuality(q); this.resize(); }
   resize() {
     const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.pr)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.portrait = w < h; this.cam.updateProjectionMatrix();
     this.fx.mat.uniforms.h.value = h * this.r.getPixelRatio() * .9;
@@ -41,28 +41,32 @@ export class Stage {
   /** passt die Auflösung automatisch an, wenn das iPad nicht nachkommt */
   adapt(ms) {
     if (ms > 100) return; this.ft = lerp(this.ft, ms, .04); if (this.quality !== 'auto') return;
-    if (this.ft > 21) { this.slow++; if (this.slow > 70) { this.slow = 0; if (this.pr > .85) { this.pr = Math.max(.8, this.pr - .2); this.resize(); } else if (this.sun.castShadow) { this.sun.castShadow = false; this.env?.setQuality('fast'); } } } else this.slow = Math.max(0, this.slow - 1);
+    if (this.ft > 21) { this.slow++; if (this.slow > 70) { this.slow = 0; if (this.pr > 1.15 || (!this.sun.castShadow && this.pr > .85)) { this.pr = Math.max(.8, this.pr - .2); this.resize(); } else if (this.sun.castShadow) { this.sun.castShadow = false; this.lite = true; this.env?.setQuality('fast'); } } } else this.slow = Math.max(0, this.slow - 1);
   }
-  async load(def, emit, progress = () => {}) {
+  async load(def, emit, progress = () => {}, level) { this.level = level;
     this.unload(); const T = THEMES[def.theme]; this.def = def; this.theme = T;
-    this.track = new Track(def); this.sim = new Sim(this.track, def, (e, a) => { this.onEvent(e, a); emit(e, a); });
-    this.env = new Env(this.track, def, this.quality); this.scene.add(this.env.group);
+    this.track = new Track(def); this.sim = new Sim(this.track, def, (e, a) => { this.onEvent(e, a); emit(e, a); }, level);
+    this.env = new Env(this.track, def, this.lite ? 'fast' : this.quality); this.scene.add(this.env.group);
     for (const p of this.env.build()) { progress(p); await new Promise((r) => setTimeout(r)); }
     this.scene.fog = new THREE.Fog(T.fog, T.near, T.far); this.r.toneMappingExposure = T.exposure;
     this.sun.color.set(T.sun); this.hemi.color.set(T.hemi[0]); this.hemi.groundColor.set(T.hemi[1]);
     const es = new THREE.Scene(); const sk = new THREE.Mesh(this.env.skyMesh.geometry, this.env.skyMesh.material); es.add(sk); const fl = new THREE.Mesh(new THREE.CircleGeometry(9, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: T.path, side: 2 })); fl.position.y = -1.2; es.add(fl);
-    const pm = new THREE.PMREMGenerator(this.r); this.envRT = pm.fromScene(es, .03, .1, 40); pm.dispose(); this.scene.environment = this.envRT.texture; this.scene.environmentIntensity = .75;
+    const pm = new THREE.PMREMGenerator(this.r); this.envRT = pm.fromScene(es, .03, .1, 40); pm.dispose(); this.env.bakeSky(this.r);
     { const c = def.theme === 'winter' ? [.35, .5, .72] : [.045, .02, .01], a = this.trailG.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, ...c); a.needsUpdate = true; }
-    this.buildThings(); progress(.92); await new Promise((r) => setTimeout(r));
+    this.buildThings();
+    // Spiegelungen nur für glänzende Dinge (Pinguin, Münzen, Wasser) – auf dem Boden wären sie teuer und unsichtbar
+    this.scene.traverse((o) => { const m = o.material; if (m?.isMeshStandardMaterial) { m.userData.ei ??= m.envMapIntensity; m.envMap = this.envRT.texture; m.envMapIntensity = m.userData.ei * .75; } });
+    this.env.group.traverse((o) => { if (o !== this.env.far && o !== this.env.group && !o.isGroup) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
+    progress(.92); await new Promise((r) => setTimeout(r));
     this.trailPts = []; this.camPos = null; this.snapCam(); this.place(0); this.r.compile(this.scene, this.cam); progress(1);
   }
   /** Neustart ohne die Welt neu zu bauen */
-  restart(emit) {
-    this.sim = new Sim(this.track, this.def, (e, a) => { this.onEvent(e, a); emit(e, a); });
+  restart(emit, level = this.level) { this.level = level;
+    this.sim = new Sim(this.track, this.def, (e, a) => { this.onEvent(e, a); emit(e, a); }, level);
     this.obs.forEach((v, i) => { if (v) v.o = this.sim.obstacles[i]; });
     this.trailPts = []; this.winT = 0; this.confT = 0; this.fx.p.forEach((p) => { p.life = 0; }); this.snapCam(); this.place(0);
   }
-  unload() { if (!this.env) return; this.scene.remove(this.env.group, this.things); this.env.dispose(); this.things.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); this.envRT?.dispose(); this.env = null; }
+  unload() { this.lastK = -1; if (!this.env) return; this.scene.remove(this.env.group, this.things); this.env.dispose(); this.things.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); this.envRT?.dispose(); this.env = null; }
   buildThings() {
     const G = this.things = new THREE.Group(); this.scene.add(G); const sim = this.sim, R = rng(3);
     this.obs = sim.obstacles.map((o) => { const v = this.makeObstacle(o); if (v) { G.add(v.g); v.o = o; } return v; });
@@ -101,7 +105,7 @@ export class Stage {
     for (const v of this.obs) {
       if (!v) continue; const o = v.o, near = o.s0 > s - 14 && o.s0 < s + (v.update ? 170 : 230) && !o.dead; v.g.visible = near; if (!near) continue;
       const d = o.dir || (o.v < 0 ? -1 : 1), animal = v.update; this.put(v.g, o.s, o.x, 0, animal ? (d < 0 ? Math.PI : 0) : v.g.userData.ry || 0);
-      if (o.t === 'giraffe') { trk.pos(o.s, o.x, trk.surface(o.s, 0), v.g.position); v.g.quaternion.setFromEuler(E.set(0, -trk.theta(o.s) + (d < 0 ? Math.PI : 0), 0)); }
+      if (o.t === 'giraffe') { const w = trk.rollAt(o.s, 0); trk.pos(o.s, o.x, trk.surface(o.s, 0) + o.x * Math.tan(w), v.g.position); v.g.quaternion.setFromEuler(E.set(0, -trk.theta(o.s), w, 'YXZ')); if (d < 0) { Q.setFromAxisAngle(UP, Math.PI); v.g.quaternion.multiply(Q); } }   // Hals bleibt parallel zur geneigten Bahn
       const moving = o.time > 0; if (v.update) v.update(t + o.id, moving);
       if (v.roll) { v.roll.rotation.z = -o.x * 1.2; v.roll.position.y = .82 + Math.abs(Math.sin(o.x * 1.1)) * .28; }
     }
@@ -114,7 +118,7 @@ export class Stage {
     sim.items.forEach((it, i) => { const g = this.itemV[i]; g.visible = !it.taken && it.s > s - 8 && it.s < s + 170; if (!g.visible) return; this.put(g, it.s, it.x, it.h + (it.t === 'chest' ? 0 : Math.sin(t * 2.5 + i) * .12), it.t === 'chest' ? -Math.sign(it.x) * .8 : 0); g.userData.m.rotation.y = it.t === 'chest' ? 0 : t * 2.2; });
     for (const m of this.watch) { const d = m.userData.s - s; m.visible = d > -10 && d < 75; if (m.visible) { const k = smooth((40 - Math.abs(d)) / 12); m.position.y = m.userData.y - .55 * (1 - k) * m.scale.x; trk.pos(s, sim.x, 0, t1); m.rotation.y = Math.atan2(-(t1.z - m.position.z), t1.x - m.position.x) + Math.sin(t * 3 + m.userData.p) * .15; } }
     // Pinguin
-    const root = this.penguin.root, h = sim.y; trk.pos(s, sim.x, h, root.position);
+    const root = this.penguin.root, h = sim.y; trk.pos(s, sim.x, h + trk.tube(s) * .6, root.position);
     const e = .6, sl = -trk.slope(s) + (sim.grounded && !trk.gapAt(s) && !trk.gapAt(s + e) ? clamp((trk.floor(s + e, sim.x) - trk.floor(s - e, sim.x)) / (2 * e), -.8, .8) : 0), dead = sim.state === 'crash' || sim.state === 'fall';
     this.pitch = damp(this.pitch || 0, Math.atan(sl), 14, dt || 1); this.roll = damp(this.roll || 0, trk.rollAt(s, sim.x), 14, dt || 1);
     root.quaternion.setFromEuler(E.set(this.pitch, -trk.theta(s) - clamp(sim.vx * .02, -.3, .3), this.roll, 'YXZ'));
@@ -153,8 +157,7 @@ export class Stage {
   }
   light(dt) {
     const trk = this.track, s = this.sim.s; let k = 0; for (const t of trk.tunnels) k = Math.max(k, smooth((s - t.from + 3) / 9) * smooth((t.to - 3 - s) / 9)); this.dark = k;
-    const T = this.theme; this.sun.intensity = T.sunI * (1 - k * .96); this.hemi.intensity = T.hemi[2] * (1 - k * .62); this.lamp.intensity = k * 62; if (k) { trk.pos(s + 7, this.sim.x * .4, 4.4, this.lamp.position); }
-    this.scene.environmentIntensity = .75 - k * .4;
+    const T = this.theme; this.sun.intensity = T.sunI * (1 - k * .96); this.hemi.intensity = T.hemi[2] * (1 + k * .75); if (k !== this.lastK) { this.lastK = k; this.hemi.color.set(T.hemi[0]).lerp(t2c.set('#f2d4bb'), k); this.hemi.groundColor.set(T.hemi[1]).lerp(t2c.set('#d8b090'), k); }
     if (this.sun.castShadow) { trk.pos(s + 13, 0, 0, t1); this.sun.target.position.copy(t1); const step = 52 / 1024; t1.set(Math.round(t1.x / step) * step, t1.y, Math.round(t1.z / step) * step); this.sun.position.copy(t1).addScaledVector(this.env.sunDir, 60); } else { this.sun.position.copy(this.env.sunDir).multiplyScalar(60); this.sun.target.position.set(0, 0, 0); } this.sun.target.updateMatrixWorld();
   }
   ambient(dt) {
@@ -171,6 +174,7 @@ export class Stage {
     if (e === 'land') { this.penguin.land(a.hard); if (a.hard > 7) { fx.burst(p, 20, 5, dust, { life: .7, s0: .4, s1: 1.4, a: .45, grav: 1, drag: 3 }); this.shake = Math.min(1, a.hard * .045); } }
     if (e === 'die') { this.shake = 1.1; if (a.kind === 'crash') { fx.burst(p, 34, 8, dust, { life: .9, s0: .5, s1: 1.6, a: .55, grav: 2, drag: 3 }); fx.burst(p, 16, 9, [1, .9, .3], { life: .8, s0: .3, up: 1 }); } }
     if (e === 'shieldbreak') { this.shake = .7; fx.burst(p, 40, 9, [.5, .85, 1], { life: .7, s0: .3, up: .7 }); this.track.pos(a.s, a.x, 1, t3); fx.burst(t3, 30, 7, dust, { life: .8, s0: .6, s1: 1.5, a: .6, grav: 3 }); }
+    if (e === 'revive') { this.trailPts = []; this.snapCam(); }
     if (e === 'finish') { this.winT = 0; this.confT = 1.8; }
     if (e === 'edge') fx.burst(p, 12, 4, dust, { life: .5, s0: .3, s1: 1, a: .5 });
   }
