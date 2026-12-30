@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies 3D-Rodelspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung, offline spielbar.
 
-**Stand: Version 0.2.0 – Safari Level 1 ist vollständig spielbar.** Die übrigen 14 Level sind im Menü ehrlich als „In Arbeit“ markiert.
+**Stand: Version 0.3.0 – Safari Level 1 ist vollständig spielbar.** Die übrigen 14 Level sind im Menü ehrlich als „In Arbeit“ markiert.
 
 ## Als App installieren (iPad)
 Voraussetzung: Das Projekt ist über GitHub Pages veröffentlicht (siehe unten).

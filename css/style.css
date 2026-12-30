@@ -1,6 +1,7 @@
 :root{--ink:#10284a;--blue:#0f6be0;--sky:#48a8ff;--sun:#ffc62e;--red:#e8364a;--paper:#fffaf0;--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;position:fixed;inset:0;width:100%;background:#2d74c9;color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,sans-serif;font-weight:700;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;touch-action:none}
+html.app,html.app body{height:var(--full,100vh);bottom:auto}
 [hidden]{display:none!important}
 #gl,#touch{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #ui{position:absolute;inset:0;pointer-events:none}#ui>*{pointer-events:auto}
@@ -63,3 +64,5 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
 .veil>.top{align-self:stretch}.tbl .sub td{font-size:15px;padding:6px 6px 6px 18px;font-weight:600}#h-toast small{font-size:24px}
 @media (orientation:portrait){.diffs{grid-template-columns:1fr;max-width:460px}.dcard{padding:16px}.dcard p{min-height:0;margin:8px 0}}
 @media (max-height:520px){.dcard{padding:10px}.dcard .hearts{font-size:28px}.dcard b{font-size:20px;margin:2px}.dcard p{font-size:13px;min-height:0;margin:5px 0}}
+.bench{font-size:16px}.bench td,.bench th{padding:7px 6px}
+#fps{white-space:nowrap}

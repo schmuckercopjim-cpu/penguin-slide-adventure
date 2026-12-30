@@ -7,7 +7,7 @@ export class Particles {
     for (let i = 0; i < max; i++) this.p.push({ life: 0 });
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(this.clr, 4)); g.setAttribute('aS', new THREE.BufferAttribute(this.siz, 1));
     this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 700 } },
-      vertexShader: 'attribute vec4 aC; attribute float aS; uniform float h; varying vec4 c; void main(){ c=aC; vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(aS*h/max(-m.z,.1),220.); }',
+      vertexShader: 'attribute vec4 aC; attribute float aS; uniform float h; varying vec4 c; void main(){ c=aC; vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(aS*h/max(-m.z,.1),h*.16); }',
       fragmentShader: 'varying vec4 c; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.15,d)*c.a; if(a<.01) discard; gl_FragColor=vec4(c.rgb,a); \n#include <colorspace_fragment>\n}' });
     this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
   }

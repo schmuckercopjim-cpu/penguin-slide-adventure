@@ -46,7 +46,7 @@ void main(){ vec3 v=normalize(d); float y=max(v.y,0.), s=max(dot(v,sd),0.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
-    this.skyMesh = new THREE.Mesh(this.keep(new THREE.SphereGeometry(10, 64, 40)), this.keep(m)); this.skyLive = m; this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = -10; this.group.add(this.skyMesh);
+    this.skyMesh = new THREE.Mesh(this.keep(new THREE.SphereGeometry(10, 64, 40)), this.keep(m)); this.skyLive = m; this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = 10; this.group.add(this.skyMesh);
     // Ferne Berge als echte Körper rund um den Horizont
     this.far = new THREE.Group(); this.group.add(this.far);
     const winter = this.def.theme === 'winter', R = rng(77), fog = col(T.fog), base = col(winter ? '#3f65a0' : '#9a6a6a'), top = col(winter ? '#ffffff' : '#c08a72'), pos = [], clr = [], idx = [], N = 220, rows = 9;
@@ -64,15 +64,16 @@ void main(){ vec3 v=normalize(d); float y=max(v.y,0.), s=max(dot(v,sd),0.);
       for (let j = 0; j < rows - 1; j++) for (let i = 0; i < N; i++) { const a = o + j * (N + 1) + i, b = a + N + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
     }
     const g = this.keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(clr, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const fm = this.keep(new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); const M = new THREE.Mesh(g, fm); M.frustumCulled = false; M.renderOrder = -9; this.far.add(M);
+    const fm = this.keep(new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); const M = new THREE.Mesh(g, fm); M.frustumCulled = false; M.renderOrder = 9; this.far.add(M);
   }
   /** Himmel einmalig in ein Bild rechnen: Wolken je Bildpunkt neu zu berechnen bremst ältere iPads stark. */
   bakeSky(r) {
-    const rt = this.keep(new THREE.WebGLRenderTarget(2048, 1024, { type: THREE.HalfFloatType, depthBuffer: false })), m = this.skyLive.clone(); m.uniforms = this.skyLive.uniforms; m.side = THREE.DoubleSide; m.depthTest = false;
+    const rt = this.keep(new THREE.WebGLRenderTarget(2048, 1024, { depthBuffer: false })), m = this.skyLive.clone(); m.uniforms = this.skyLive.uniforms; m.side = THREE.DoubleSide; m.depthTest = false;
     m.vertexShader = 'varying vec3 d; void main(){ d=position; gl_Position=vec4(uv*2.-1.,0.,1.); }';
+    m.fragmentShader = m.fragmentShader.replace(/gl_FragColor=vec4\(k,1\.\);[\s\S]*$/, 'gl_FragColor=vec4(sqrt(clamp(k*.25,0.,1.)),1.);\n}');
     const s = new THREE.Scene(), q = new THREE.Mesh(this.skyMesh.geometry, m); q.frustumCulled = false; s.add(q); const old = r.getRenderTarget(); r.setRenderTarget(rt); r.render(s, new THREE.Camera()); r.setRenderTarget(old); m.dispose();
     this.skyMesh.material = this.keep(new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { map: { value: rt.texture } }, vertexShader: 'varying vec2 u; void main(){ u=uv; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-      fragmentShader: 'varying vec2 u; uniform sampler2D map; void main(){ gl_FragColor=vec4(texture2D(map,u).rgb,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+      fragmentShader: 'varying vec2 u; uniform sampler2D map; void main(){ vec3 c=texture2D(map,u).rgb; gl_FragColor=vec4(c*c*4.,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
   }
   *terrain() {
     const t = this.track, T = this.T, winter = this.def.theme === 'winter';
@@ -146,7 +147,7 @@ void main(){ vec3 v=normalize(d); float y=max(v.y,0.), s=max(dot(v,sd),0.);
   }
   sway(mat, amt, k) {
     mat.customProgramCacheKey = () => `wind-${amt}-${k}`;
-    mat.onBeforeCompile = (s) => { s.uniforms.wt = this.wind; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wt;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 ip=instanceMatrix[3].xyz; float sw=sin(wt*2.1+ip.x*.35+ip.z*.28)+.5*sin(wt*4.7+ip.x*.9); transformed.x+=sw*${amt}*pow(max(position.y,0.),${k}); transformed.z+=sw*${amt}*.6*pow(max(position.y,0.),${k});`); };
+    mat.onBeforeCompile = (s) => { s.uniforms.wt = this.wind; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wt;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 ip=instanceMatrix[3].xyz; float sw=sin(wt*2.1+ip.x*.35+ip.z*.28)*${amt}*position.y*max(position.y,.0); transformed.xz+=vec2(sw,sw*.6);`); };
     return mat;
   }
   vegetation() {
@@ -156,8 +157,8 @@ void main(){ vec3 v=normalize(d); float y=max(v.y,0.), s=max(dot(v,sd),0.);
     const free = (s, x) => { for (const g of t.gaps) if (s > g.from - 2 && s < g.to + 2) return false; for (const q of t.tunnels) if (s > q.from - 6 && s < q.to + 6 && Math.abs(x) < 26) return false; return true; };
     const rocks = [1, 2, 3].map((i) => K(P.rockGeo(i, winter ? '#5f7391' : '#8a5a41', winter ? '#a9bfd8' : '#cf9a6c', winter)));
     const trees = winter ? [1, 2, 3].map((i) => ({ crown: K(P.pineGeo(i)) })) : [1, 2, 3].map((i) => { const a = P.acaciaGeo(i); K(a.trunk); K(a.crown); return a; });
-    const leafM = K(new THREE.MeshLambertMaterial({ vertexColors: true, map: leaf, alphaTest: .45, side: THREE.DoubleSide })); this.sway(leafM, winter ? 0 : .012, 1.2);
-    const grass = K(P.grassGeo()), grassM = this.sway(K(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), .16, 1.6), bush = K(P.bushGeo(2));
+    const leafM = K(new THREE.MeshLambertMaterial({ vertexColors: true, map: leaf, alphaTest: .45, side: THREE.DoubleSide })); this.sway(leafM, winter ? 0 : .008, 1);
+    const grass = K(P.grassGeo()), grassM = this.sway(K(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), .18, 1), bush = K(P.bushGeo(2));
     const g1 = col(T.grass), g2 = col('#e8c36a'), g3 = col('#8f7a35');
     this.grassMeshes = [];
     this.chunks.forEach((ch, i) => {
@@ -180,7 +181,7 @@ void main(){ vec3 v=normalize(d); float y=max(v.y,0.), s=max(dot(v,sd),0.);
   setQuality(q) { this.quality = q; for (const m of this.reliefMats) { const n = q === 'fast' ? null : this.groundMap[1]; if (m.normalMap !== n) { m.normalMap = n; m.needsUpdate = true; } } }
   update(dt, s, camPos) {
     this.time += dt; this.wind.value = this.time; this.far.position.set(camPos.x, camPos.y - 24, camPos.z);
-    const c = Math.floor(s / CH); this.chunks.forEach((g, i) => { g.visible = i >= c - (s % CH < 22 ? 1 : 0) && i <= c + 4; });
+    const c = Math.floor(s / CH); this.chunks.forEach((g, i) => { g.visible = i >= c - (s % CH < 22 ? 1 : 0) && i <= c + (this.quality === 'fast' ? 3 : 4); });
     // Gras wird mit der Entfernung dünner (die Büschel liegen in zufälliger Reihenfolge)
     const f = s / CH, qf = this.quality === 'fast' ? .4 : 1; for (const g of this.grassMeshes || []) { const d = g.userData.i + .5 - f; g.count = Math.floor(g.userData.full * qf * (d < 1 ? 1 : d < 2 ? .5 : d < 3 ? .2 : .08)); }
   }

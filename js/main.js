@@ -68,9 +68,21 @@ function settings(back) {
    <div class="set"><span>Grafik<small>Auto passt die Schärfe an, wenn das iPad nicht nachkommt</small></span>${seg('quality', [['auto', 'Auto'], ['sharp', 'Scharf'], ['fast', 'Schnell']])}</div>
    <div class="set"><span>Bildrate anzeigen</span>${seg('fps', yn)}</div>
    <div class="set"><span>Offline spielen<small id="off-t">${offText()}</small></span></div>
+   ${back === menu ? '<div class="set"><span>Grafik-Test<small>Misst rund 15 Sekunden, was auf diesem Gerät bremst</small></span><button class="btn quiet" data-bench>Starten</button></div>' : ''}
    ${back === menu ? '<div class="set"><span>Spielstand</span><button class="btn quiet" data-reset>Löschen …</button></div>' : ''}</div></div></section>`,
   { '[data-back]': back, '.seg button': (b) => { S[b.parentNode.dataset.k] = JSON.parse(b.dataset.v); store(); applySettings(); settings(back); },
+    '[data-bench]': bench,
     '[data-reset]': (b) => { if (b.dataset.sure) { reset(); menu(); } else { b.dataset.sure = 1; b.textContent = 'Wirklich alles löschen?'; b.style.background = '#c4182c'; } } });
+}
+async function bench() {
+  if (busy) return; busy = true; mode = 'load'; ui.innerHTML = ''; $('#l-text').textContent = 'Grafik-Test: Welt wird geladen …'; loading(true, .05);
+  stage.menu = false; await stage.load(LEVELS['safari-1'], () => {}, (p) => loading(true, p * .5), level()); stage.sim.reset(840); stage.snapCam(); for (let i = 0; i < 30; i++) stage.frame(1 / 60);
+  loading(false); let k = 0; const r = await stage.benchmark((n) => { k++; $('#h-toast').parentNode.hidden = true; ui.innerHTML = `<section class="screen center"><div class="box"><h2>Grafik-Test</h2><p>${k} von 12: ${n}</p></div></section>`; }); busy = false; mode = 'sub';
+  show(`<section class="screen center veil"><div class="box"><h2>Grafik-Test</h2><p>Version ${VERSION} · ${innerWidth} × ${innerHeight} · Millisekunden je Bild (unter 16 = flüssig)</p><table class="tbl bench">${r.map(([n, ms, t]) => `<tr><td>${n}</td><td>${Math.round(t / 1000)}k</td><td>${ms.toFixed(1).replace('.', ',')} ms</td></tr>`).join('')}</table><div class="row"><button class="btn go" data-m>Fertig</button></div></div></section>`, { '[data-m]': toMenu });
+}
+function fit() {   // Als App meldet iPadOS die Höhe ohne Statusleiste – das ergab unten einen blauen Streifen
+  if (!standalone) return; const l = innerWidth > innerHeight, H = l ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); const ok = H >= innerHeight && H - innerHeight <= 60;
+  document.documentElement.classList.toggle('app', ok); document.documentElement.style.setProperty('--full', H + 'px');
 }
 function applySettings() { au.opt.music = S.music; au.opt.sfx = S.sfx; au.apply(); input.mode = S.control; input.sens = S.sens; if (stage.quality !== S.quality) stage.setQuality(S.quality); $('#fps').hidden = !S.fps; $('#pads').hidden = !(S.control === 'pads' && mode === 'play'); }
 
@@ -154,12 +166,15 @@ function loop(t) {
   const running = !['pause', 'count', 'load'].includes(mode); if (running && !document.hidden) stage.adapt(ms);
   const c0 = performance.now(); if (mode === 'play') input.update(); stage.frame(dt, running); cpu += performance.now() - c0;
   if (mode === 'play') { updateHud(dt); const s = stage.sim; au.ride(s.speed, s.grounded, stage.dark || 0, s.state === 'run' || s.state === 'finish'); } else au.ride(0, 1, 0, false);
-  if (S.fps) { fpsN++; fpsT += ms; if (fpsT > 500) { $('#fps').textContent = `${Math.round(fpsN * 1000 / fpsT)} Bilder/s · Rechnen ${(cpu / fpsN).toFixed(1)} ms · Schärfe ${stage.pr.toFixed(2)} · ${Math.round(stage.r.info.render.triangles / 1000)}k Dreiecke · ${stage.r.info.render.calls} Aufrufe`; fpsN = fpsT = cpu = 0; } }
+  if (S.fps) { fpsN++; fpsT += ms; if (fpsT > 500) { $('#fps').textContent = `${Math.round(fpsN * 1000 / fpsT)} B/s · Rechnen ${(cpu / fpsN).toFixed(1)} ms · Schärfe ${stage.pr.toFixed(2)} · ${Math.round(stage.r.info.render.triangles / 1000)}k · ${stage.r.info.render.calls} Aufrufe${stage.lite ? ' · leicht' : ''}`; fpsN = fpsT = cpu = 0; } }
 }
 async function start() {
+  fit();
   try { stage = new Stage($('#gl')); } catch { $('#l-text').textContent = 'Dieses Gerät kann die 3D-Grafik (WebGL 2) nicht anzeigen. Benötigt wird iPadOS 15 oder neuer.'; return; }
   input = new Input($('#touch'), () => (mode === 'play' && stage.sim?.state === 'run' ? stage.sim : null)); input.bindPads($('#pads')); applySettings();
-  $('#h-pause').addEventListener('click', pause); addEventListener('resize', () => stage.resize()); addEventListener('orientationchange', () => setTimeout(() => stage.resize(), 250));
+  $('#h-pause').addEventListener('click', pause); const rs = () => { fit(); stage.resize(); }; addEventListener('resize', rs); addEventListener('orientationchange', () => { setTimeout(rs, 250); setTimeout(rs, 900); });
+  if (S.tuned?.v === VERSION && S.quality === 'auto') { stage.pr = S.tuned.pr; stage.setLite(S.tuned.lite); stage.resize(); }   // gelernte Einstellung vom letzten Mal
+  stage.onTune = () => { S.tuned = { v: VERSION, pr: stage.pr, lite: stage.lite }; store(); };
   for (const k of ['pointerup', 'touchend', 'keydown']) addEventListener(k, au.unlock, { passive: true });
   addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyP') pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); au.suspend(true); } else au.suspend(false); });

@@ -33,22 +33,45 @@ export class Stage {
     this.quality = 'auto'; this.pr = 1.5; this.ft = 16; this.slow = 0; this.t = 0; this.shake = 0; this.events = {};
     this.resize();
   }
-  setQuality(q) { this.quality = q; this.pr = q === 'fast' ? 1 : q === 'sharp' ? 2 : 1.5; this.r.shadowMap.autoUpdate = true; this.sun.castShadow = q !== 'fast'; this.lite = q === 'fast'; this.env?.setQuality(q); this.resize(); }
+  setQuality(q) { this.quality = q; this.pr = q === 'fast' ? 1 : q === 'sharp' ? 2 : 1.5; this.r.shadowMap.autoUpdate = true; this.auto = null; this.setLite(q === 'fast'); this.resize(); }
   resize() {
-    const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.pr)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.portrait = w < h; this.cam.updateProjectionMatrix();
+    const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, this.pr)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.portrait = w < h; this.cam.updateProjectionMatrix();
     this.fx.mat.uniforms.h.value = h * this.r.getPixelRatio() * .9;
   }
-  /** passt die Auflösung automatisch an, wenn das iPad nicht nachkommt */
+  fogRange() { const f = this.scene.fog; if (f) { f.near = this.theme.near * (this.lite ? .8 : 1); f.far = this.lite ? 235 : this.theme.far; } }
+  setLite(on) { this.lite = on; this.sun.castShadow = !on && this.quality !== 'fast'; this.env?.setQuality(on ? 'fast' : this.quality); this.fogRange(); }
+  /** Automatik: Stufe für Stufe leichter, und jede Stufe wird überprüft. Bringt weniger Schärfe nichts, wird sie zurückgenommen. */
   adapt(ms) {
-    if (ms > 100) return; this.ft = lerp(this.ft, ms, .04); if (this.quality !== 'auto') return;
-    if (this.ft > 21) { this.slow++; if (this.slow > 70) { this.slow = 0; if (this.pr > 1.15 || (!this.sun.castShadow && this.pr > .85)) { this.pr = Math.max(.8, this.pr - .2); this.resize(); } else if (this.sun.castShadow) { this.sun.castShadow = false; this.lite = true; this.env?.setQuality('fast'); } } } else this.slow = Math.max(0, this.slow - 1);
+    if (ms > 100) return; const a = this.auto ||= { n: 0, sum: 0, skip: 60 };
+    if (this.quality !== 'auto') return; if (a.skip-- > 0) return;
+    a.sum += ms; if (++a.n < 80) return; const avg = a.sum / a.n; a.n = a.sum = 0;
+    if (a.test) { const gain = 1 - avg / a.before; if (gain < .07 && avg > 18.5) { this.pr = a.test; this.resize(); a.prUseless = true; } a.test = 0; a.skip = 20; this.onTune?.(); return; }
+    if (avg < 18.5) return;
+    a.skip = 30;
+    if (this.pr > 1.3 && !a.prUseless) { a.before = avg; a.test = this.pr; this.pr -= .25; this.resize(); }
+    else if (!this.lite) { this.setLite(true); a.prUseless = false; }
+    else if (this.pr > .95 && !a.prUseless) { a.before = avg; a.test = this.pr; this.pr = Math.max(.9, this.pr - .2); this.resize(); }
+    this.onTune?.();
+  }
+  /** Misst auf dem Gerät, was wie viel Zeit kostet (Millisekunden je Bild, inkl. Grafikkarte). */
+  async benchmark(progress) {
+    const gl = this.r.getContext(), px = new Uint8Array(4), out = [], keep = { pr: this.pr, lite: this.lite, shadow: this.sun.castShadow }, E0 = this.env;
+    const wait = () => new Promise((r) => requestAnimationFrame(r)), shot = () => { this.r.render(this.scene, this.cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+    const run = async (name, on, off) => { progress(name); this.env.update(0, this.sim.s, this.cam.position); on?.(); if (/Schatten/.test(name)) this.env.update(0, this.sim.s, this.cam.position); shot(); await wait(); shot(); const T = []; for (let i = 0; i < 24; i++) { const t = performance.now(); shot(); T.push(performance.now() - t); if (i % 6 === 5) await wait(); } off?.(); T.sort((a, b) => a - b); out.push([name, T[12], this.r.info.render.triangles]); };
+    const hide = (f) => { const l = []; return [() => this.scene.traverse((o) => { if (o.visible && f(o)) { l.push(o); o.visible = false; } }), () => l.forEach((o) => { o.visible = true; })]; }, pr = (v) => () => { this.pr = v; this.resize(); };
+    this.setLite(true); pr(1)(); const grass = E0.grassMeshes, veg = new Set(); E0.group.traverse((o) => { if (o.isInstancedMesh && !grass.includes(o)) veg.add(o); });
+    await run('Alles (ohne Schatten)'); await run('Mit Schatten', () => this.setLite(false), () => this.setLite(true));
+    await run('Ohne Gras', ...hide((o) => grass.includes(o))); await run('Ohne Bäume/Felsen', ...hide((o) => veg.has(o))); await run('Ohne Himmel/Berge', ...hide((o) => o === E0.skyMesh || o === E0.far));
+    await run('Ohne Boden', ...hide((o) => o.isMesh && !o.isInstancedMesh && E0.chunks.includes(o.parent))); await run('Ohne Partikel', ...hide((o) => o === this.fx.mesh)); await run('Ohne Figur/Objekte', ...hide((o) => o === this.penguin.root || o === this.things)); await run('Leeres Bild', ...hide((o) => o !== this.scene && o.parent === this.scene && !o.isLight));
+    await run('Schärfe 0,5', pr(.5)); await run('Schärfe 1,5', pr(1.5)); await run('Schärfe 2', pr(2));
+    this.pr = keep.pr; this.setLite(keep.lite); this.sun.castShadow = keep.shadow; this.resize(); return out;
   }
   async load(def, emit, progress = () => {}, level) { this.level = level;
     this.unload(); const T = THEMES[def.theme]; this.def = def; this.theme = T;
     this.track = new Track(def); this.sim = new Sim(this.track, def, (e, a) => { this.onEvent(e, a); emit(e, a); }, level);
     this.env = new Env(this.track, def, this.lite ? 'fast' : this.quality); this.scene.add(this.env.group);
     for (const p of this.env.build()) { progress(p); await new Promise((r) => setTimeout(r)); }
-    this.scene.fog = new THREE.Fog(T.fog, T.near, T.far); this.r.toneMappingExposure = T.exposure;
+    this.scene.fog = new THREE.Fog(T.fog, T.near, T.far); this.fogRange(); this.r.toneMappingExposure = T.exposure;
     this.sun.color.set(T.sun); this.hemi.color.set(T.hemi[0]); this.hemi.groundColor.set(T.hemi[1]);
     const es = new THREE.Scene(); const sk = new THREE.Mesh(this.env.skyMesh.geometry, this.env.skyMesh.material); es.add(sk); const fl = new THREE.Mesh(new THREE.CircleGeometry(9, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: T.path, side: 2 })); fl.position.y = -1.2; es.add(fl);
     const pm = new THREE.PMREMGenerator(this.r); this.envRT = pm.fromScene(es, .03, .1, 40); pm.dispose(); this.env.bakeSky(this.r);

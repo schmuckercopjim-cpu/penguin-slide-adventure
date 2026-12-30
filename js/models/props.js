@@ -11,7 +11,8 @@ export function tint(g, hex, f) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
 }
 const place = (g, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s)); return g.applyMatrix4(m); };
-const merge = (l) => mergeGeometries(l.map((g) => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'uv'].includes(k)) g.deleteAttribute(k); return g; }), false);
+// zusammenfügen und doppelte Punkte teilen (die Grafikkarte rechnet dann nur einen Bruchteil der Ecken)
+const merge = (l) => mergeVertices(mergeGeometries(l.map((g) => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'uv'].includes(k)) g.deleteAttribute(k); return g; }), false), 1e-4);
 
 /** Fels: verrauschte Kugel mit Bruchkanten, r≈1, steht bei y=0 */
 export function rockGeo(seed, c1 = '#8a5f45', c2 = '#c9966a', snow = false) {
@@ -85,12 +86,12 @@ export function pineGeo(seed) {
 }
 export function grassGeo() {   // Büschel aus gebogenen Halmen
   const R = rng(11), pos = [], nor = [], c = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 7; i++) {
     const a = R() * 6.283, d = R() * .22, x = Math.cos(a) * d, z = Math.sin(a) * d, h = .45 + R() * .5, w = .035 + R() * .02, b = R() * 6.283, cx = Math.cos(b) * w, cz = Math.sin(b) * w, bx = Math.cos(a) * h * .45, bz = Math.sin(a) * h * .45;
     const q = [[x - cx, 0, z - cz], [x + cx, 0, z + cz], [x - cx * .7 + bx * .35, h * .6, z - cz * .7 + bz * .35], [x + cx * .7 + bx * .35, h * .6, z + cz * .7 + bz * .35], [x + bx, h, z + bz]], s = [.42, .42, .85, .85, 1.25];
     for (const k of [0, 1, 2, 1, 3, 2, 2, 3, 4]) { pos.push(...q[k]); nor.push(Math.cos(a) * .3, .95, Math.sin(a) * .3); c.push(s[k], s[k], s[k] * .92); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return mergeVertices(g, 1e-4);
 }
 export function bushGeo(seed, c1 = '#4c5a2a', c2 = '#9a8f45') {
   const R = rng(seed), L = [], A = col(c1), B = col(c2);

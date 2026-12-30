@@ -1,5 +1,12 @@
 # Entwicklungstagebuch
 
+## 30.12.2026 – Version 0.3.0
+* Messung auf dem iPad 6 (Fotos, 0.2.0): 44–47 Bilder/s während der Fahrt bei Schärfe 0,80, Rechnen 2,7–3,0 ms. Gebremst wird also beim Zeichnen, nicht beim Rechnen.
+* Weniger Eckpunkte (gemeinsame Punkte in Gras, Bäumen, Münzen), sparsamerer Himmel und Wind, kürzere Sicht in der leichten Stufe. Software-Vergleich der leichten Stufe: rund 28 % weniger Zeit je Bild.
+* Automatik prüft jede Stufe und merkt sich das Ergebnis.
+* SETTINGS → „Grafik-Test“: misst auf dem Gerät, welcher Bildteil wie viel kostet.
+* Blauer Streifen am unteren Rand der installierten App: Höhe wird jetzt aus der Bildschirmgröße bestimmt (im Browser nachgestellt, auf dem iPad noch zu bestätigen).
+
 ## 30.12.2026 – Version 0.2.0
 * **Fehler behoben: unsichtbare Hindernisse.** Von rechts kommende Zebras und Giraffen wurden kopfüber in den Boden gezeichnet; außerdem reichte die Trefferzone der Giraffe 1,7 m über den Kopf hinaus. Neuer Test `tests/visible.mjs` vergleicht jede Trefferzone mit dem sichtbaren Modell.
 * Drei Schwierigkeitsgrade mit 3, 2 und 1 Leben, Rekorde je Stufe.

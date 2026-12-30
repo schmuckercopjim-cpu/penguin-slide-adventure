@@ -6,7 +6,7 @@ Bestätigtes Zielgerät (30.12.2026): iPad (6. Generation), iPadOS 17.7.11, 32 G
 |---|---|
 | GPU / Bildrate | A10, Ziel 60 Bilder/s; Schärfe startet bei 1,5 × und regelt bis 0,8 × herunter |
 | Zeichenlast | ca. 180–400 Tsd. Dreiecke inkl. Schatten, 80–280 Zeichenaufrufe je Bild (gemessen im Browser) |
-| Grafikstufen „Auto“ | erst Schärfe bis 1,1 ×, dann Schatten/Relief/Gras weg, dann Schärfe bis 0,8 × |
+| Grafikstufen „Auto“ | jede Stufe wird nachgemessen: Schärfe 1,5 → 1,25, dann „leicht“ (ohne Schatten/Relief, weniger Gras, kürzere Sicht), dann Schärfe bis 0,9. Bringt weniger Schärfe unter 7 %, wird sie zurückgenommen. Ergebnis wird gespeichert |
 | Schatten | eine Karte 1024 × 1024, nur rund um den Pinguin |
 | Speicher | immer nur eine Welt geladen; keine großen Texturen (256er-Kacheln) |
 | Download | ca. 3 MB, danach offline |
