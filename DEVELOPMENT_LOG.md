@@ -1,5 +1,10 @@
 # Entwicklungstagebuch
 
+## 31.12.2026 – Version 0.5.0
+* Freischaltung nur noch mit allen 3 Sternen des vorherigen Levels, getrennt je Schwierigkeitsstufe. Auswahl der Stufe oben in Welt- und Level-Auswahl.
+* Sterne sind jetzt Pflicht: an freie Stellen gerückt (nicht in Flugbahnen, nicht direkt an Hindernissen) und etwas großzügiger einzusammeln.
+* Alte Spielstände: vorhandene Sterne werden der leichtesten gespielten Stufe gutgeschrieben.
+
 ## 30.12.2026 – Version 0.4.0
 * 14 neue Level in fünf Welten, Baukasten für Strecken, neue Hindernisse, Musik je Welt, Vorschaubilder aus dem Spiel.
 * Behoben: Endlosschleife im Hauptmenü (Zuschauer auf endloser Menüstrecke), Speicher wird beim Weltwechsel freigegeben, Schanzen mit genug Auslauf, Rollfelsen bleiben nach 28 m liegen, passierte Hindernisse verdecken die Kamera nicht mehr.

@@ -142,7 +142,8 @@ export class Sim {
       if (it.taken) continue;
       if (it.elephant !== undefined) it.x = this.obstacles.filter((o) => o.t === 'elephant')[it.elephant]?.x ?? it.x;
       const ds = it.s - this.s;
-      if (Math.abs(ds) < 1.5 && Math.abs(it.x - this.x) < 1.6 && it.h > base - 1.2 && it.h < base + 2.6) {
+      const star = it.t === 'star';   // Sterne sind Pflicht, daher großzügiger einzusammeln
+      if (Math.abs(ds) < (star ? 1.9 : 1.5) && Math.abs(it.x - this.x) < (star ? 2.1 : 1.6) && it.h > base - 1.2 && it.h < base + 2.6) {
         it.taken = true;
         if (it.t === 'star') { this.stars++; this.add(SCORE.star, `Stern ${this.stars} von 3`); }
         else if (it.t === 'diamond') { this.diamonds++; this.add(SCORE.diamond, 'Diamant'); }

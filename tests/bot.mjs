@@ -18,7 +18,7 @@ export function drive(sim, i = 0, greedy = 0.35) {
       if (c.y1 < 1) { cost += 1; act = 'jump'; } else if (c.y0 > 0.85 && c.y0 < 1.5) { cost += 1; act = 'duck'; } else cost += 100;
     }
     for (const c of sim.coins) if (!c.taken && Math.abs(c.s - sim.s - d) < 0.5 && Math.abs(c.x - x) < 0.8) cost -= greedy;
-    for (const c of sim.items) if (!c.taken && Math.abs(c.s - sim.s - d) < 0.5 && Math.abs(c.x - x) < 0.8) cost -= greedy * 12;
+    for (const c of sim.items) if (!c.taken && Math.abs(c.s - sim.s - d) < 0.5 && Math.abs(c.x - x) < 0.8) cost -= greedy * (c.t === 'star' ? 90 : 12);
     return [cost, act];
   };
   const G = []; for (let d = 0; d <= H; d++) G.push(xs.map((x) => cell(d, x)));
@@ -28,7 +28,7 @@ export function drive(sim, i = 0, greedy = 0.35) {
   for (let d = H - 1; d >= 0; d--) { const N = [], W = []; for (let k = 0; k < n; k++) { let b = 1e9, bk = k; for (let j = Math.max(0, k - 1); j <= Math.min(n - 1, k + 1); j++) { const v = V[j] + (j !== k ? 0.03 : 0); if (v < b - 1e-9 || (j === k && v <= b)) { b = v; bk = j; } } N.push(b + G[d][k][0]); W.push(bk); } V = N; next[d] = W; }
   let k = Math.max(0, Math.min(n - 1, Math.round((sim.x + w) / DX))), aim = k;
   const path = [k]; for (let d = 0; d < H; d++) { k = next[d][k]; path.push(k); if (d === 1) aim = k; }
-  sim.tx = sim.x + (xs[aim] - sim.x) * 1.4;
+  sim.tx = sim.x + (xs[aim] - sim.x) * (T.tube(sim.s) > 0.05 ? 2.1 : 1.4);   // in der Röhre gegen das Abrutschen
   for (let d = 0; d < 12; d++) {
     const a = G[d][path[d]][1]; if (!a) continue;
     if (a === 'jump' && d < sim.speed * 0.3 && sim.grounded) sim.jump();

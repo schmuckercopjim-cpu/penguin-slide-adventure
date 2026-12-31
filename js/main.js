@@ -4,7 +4,7 @@ import { LEVELS, MENU_LEVEL } from './levels/index.js';
 import { Stage } from './game/stage.js';
 import { Input } from './game/input.js';
 import * as au from './audio.js';
-import { save, store, record, achieve, reset, ok as storageOk } from './storage.js';
+import { save, store, record, achieve, reset, starsOf, ok as storageOk } from './storage.js';
 
 const $ = (s) => document.querySelector(s), ui = $('#ui'), hud = $('#hud');
 const fmt = (n) => Math.round(n).toLocaleString('de-AT'), time = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
@@ -14,8 +14,15 @@ const standalone = navigator.standalone === true || matchMedia('(display-mode: f
 const level = () => DIFFS.find((d) => d.id === S.diff) || DIFFS[0], hearts = (n, of = n) => `<span class="hearts" aria-label="${n} Leben">${'♥'.repeat(n)}<i>${'♥'.repeat(of - n)}</i></span>`;
 
 // ---------------------------------------------------------------- Fortschritt
-const unlocked = (l) => { const i = ALL_LEVELS.findIndex((q) => q.id === l.id); return i <= 0 || !!save.levels[ALL_LEVELS[i - 1].id]?.done; };
+// Regel: Ein Level öffnet sich erst, wenn im Level davor alle 3 Sterne geholt sind – für jede Schwierigkeitsstufe getrennt.
+const prevOf = (l) => ALL_LEVELS[ALL_LEVELS.findIndex((q) => q.id === l.id) - 1];
+const unlocked = (l, d = S.diff) => { const p = prevOf(l); return !p || starsOf(p.id, d) >= 3; };
 const worldOpen = (w) => unlocked(ALL_LEVELS.find((l) => l.world === w));
+const nextFor = (d) => ALL_LEVELS.find((l) => starsOf(l.id, d) < 3) || ALL_LEVELS[ALL_LEVELS.length - 1];
+const starRow = (n) => `<span class="srow">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>`;
+const shortW = (w) => (w.id === 'city' ? 'CITY' : w.name.split(' ')[0]);
+const allStars = (d) => ALL_LEVELS.reduce((a, l) => a + starsOf(l.id, d), 0);
+const diffTabs = () => `<div class="tabs dtabs">${DIFFS.map((d) => `<button class="${d.id === S.diff ? 'on' : ''}" data-diff="${d.id}">${hearts(d.lives)} ${d.name} · ${allStars(d.id)}/45 ★</button>`).join('')}</div>`;
 const pic = (id, w) => LEVELS[id] ? `background-image:url(assets/preview/${id}.jpg)` : `background:${w.css}`;
 const diff = (n) => `<span class="diff" aria-label="Schwierigkeit ${n} von 5">${'●'.repeat(n)}<i>${'●'.repeat(5 - n)}</i></span>`;
 
@@ -27,36 +34,35 @@ function top(title, sum = '') { return `<div class="top"><button class="btn quie
 
 function menu() {
   mode = 'menu'; hud.hidden = true; $('#pads').hidden = true; input.enabled = false;
-  const next = ALL_LEVELS.filter((l) => l.ready && unlocked(l)), go = next.find((l) => !save.levels[l.id]?.done) || next[next.length - 1];
   show(`<section class="screen menu"><h1 class="logo"><span>PENGUIN SLIDE</span><small>ADVENTURE</small></h1><nav>
     <button class="btn go" data-go>START GAME</button><button class="btn" data-w>WORLD SELECT</button><button class="btn" data-l>LEVEL SELECT</button><button class="btn" data-h>HIGH SCORE</button><button class="btn" data-s>SETTINGS</button>
     ${updateReady ? '<button class="btn quiet" data-u>Neue Version installieren</button>' : ''}</nav><div class="foot">Version ${VERSION} · ${fmt(save.coins)} Münzen gesammelt${storageOk ? '' : ' · Speichern ist hier nicht möglich'}<span id="off-m">${offline === 'yes' ? ' · offline bereit' : ''}</span></div></section>`,
-  { '[data-go]': () => choose(go, menu), '[data-w]': worlds, '[data-l]': () => levels(go.world), '[data-h]': scores, '[data-s]': () => settings(menu), '[data-u]': () => updateReady?.postMessage('SKIP_WAITING') });
+  { '[data-go]': choose, '[data-w]': worlds, '[data-l]': () => levels(nextFor(S.diff).world), '[data-h]': scores, '[data-s]': () => settings(menu), '[data-u]': () => updateReady?.postMessage('SKIP_WAITING') });
 }
-function choose(l, back) {
+function choose() {
   mode = 'sub';
-  show(`<section class="screen veil center">${top(l.name, `${l.world.name} · Level ${l.num}`)}<div class="diffs">${DIFFS.map((d) => { const b = save.levels[l.id]?.diff?.[d.id]; return `<button class="dcard ${d.id === S.diff ? 'on' : ''}" data-d="${d.id}">${hearts(d.lives)}<b>${d.name}</b><em>${d.lives === 1 ? '1 Leben' : d.lives + ' Leben'}</em><p>${d.text}</p><small>${b ? `Rekord ${fmt(b.best)}` : 'Noch kein Rekord'}</small></button>`; }).join('')}</div></section>`,
-  { '[data-back]': back, '.dcard': (b) => { S.diff = b.dataset.d; store(); play(l); } });
+  show(`<section class="screen veil center">${top('Schwierigkeit')}<div class="diffs">${DIFFS.map((d) => { const l = nextFor(d.id); return `<button class="dcard ${d.id === S.diff ? 'on' : ''}" data-d="${d.id}">${hearts(d.lives)}<b>${d.name}</b><em>${d.lives === 1 ? '1 Leben' : d.lives + ' Leben'}</em><p>${d.text}</p><small>Weiter mit ${shortW(l.world)} ${l.num}<br>${allStars(d.id)} von 45 Sternen</small></button>`; }).join('')}</div><p class="rule">Für das nächste Level brauchst du alle 3 Sterne – auf jeder Stufe extra.</p></section>`,
+  { '[data-back]': menu, '.dcard': (b) => { S.diff = b.dataset.d; store(); play(nextFor(S.diff)); } });
 }
 const OFF = { wait: 'Wird gerade eingerichtet …', yes: 'Bereit. Das ganze Spiel ist auf diesem Gerät gespeichert.', no: 'Hier nicht möglich. Öffne das Spiel über die GitHub-Adresse.', fail: 'Noch nicht gespeichert. Bitte einmal mit Internet öffnen.' };
 const offText = () => OFF[offline] + (offline === 'yes' && !standalone ? ' Am besten als App: Teilen → Zum Home-Bildschirm.' : '');
 function setOffline(v) { offline = v; const e = $('#off-t'); if (e) e.textContent = offText(); const f = $('#off-m'); if (f) f.textContent = v === 'yes' ? ' · offline bereit' : ''; }
 function worlds() {
   mode = 'sub';
-  show(`<section class="screen veil">${top('WORLD SELECT')}<div class="scroll"><div class="worlds">${WORLDS.map((w, i) => { const r = w.levels.some((l) => l.ready), o = worldOpen(w), d = w.levels.filter((l) => save.levels[l.id]?.done).length;
-    return `<button class="world ${r && o ? '' : 'off'}" data-i="${i}"><div class="pic" style="${pic(w.levels[0].id, w)}">${r ? '' : w.icon}</div><span class="tag ${r && o ? 'on' : ''}">${r ? (o ? `${d} von 3 Leveln geschafft` : 'Gesperrt') : 'In Arbeit'}</span><div><b>${w.name}</b><span>${w.sub}</span></div></button>`; }).join('')}</div></div></section>`,
-  { '[data-back]': menu, '.world': (b) => levels(WORLDS[+b.dataset.i]) });
+  show(`<section class="screen veil">${top('WORLD SELECT')}<div class="scroll">${diffTabs()}<div class="worlds">${WORLDS.map((w, i) => { const o = worldOpen(w), n = w.levels.reduce((a, l) => a + starsOf(l.id, S.diff), 0);
+    return `<button class="world ${o ? '' : 'off'}" data-i="${i}"><div class="pic" style="${pic(w.levels[0].id, w)}"></div><span class="tag ${o ? 'on' : ''}">${o ? `${n} von 9 ★` : 'Gesperrt'}</span><div><b>${w.name}</b><span>${o ? w.sub : `Erst alle 9 Sterne in ${WORLDS[i - 1].name}`}</span></div></button>`; }).join('')}</div></div></section>`,
+  { '[data-back]': menu, '.dtabs button': (b) => { S.diff = b.dataset.diff; store(); worlds(); }, '.world': (b) => levels(WORLDS[+b.dataset.i]) });
 }
 function levels(w) {
   mode = 'sub';
-  show(`<section class="screen veil">${top('LEVEL SELECT', w.name)}<div class="scroll"><div class="tabs">${WORLDS.map((q, i) => `<button class="${q === w ? 'on' : ''}" data-i="${i}">${q.icon} ${q.name.split(' ')[0]}</button>`).join('')}</div>
-  <div class="levels">${ALL_LEVELS.filter((l) => l.world === w).map((l) => { const s = save.levels[l.id], o = unlocked(l), can = l.ready && o;
-    return `<button class="level ${can ? '' : 'off'}" data-id="${l.id}"><div class="pic" style="${pic(l.id, w)}">${l.ready ? '' : w.icon}</div><i class="num" style="font-style:normal">${l.num}</i><span class="tag ${can ? 'on' : ''}">${!l.ready ? 'In Arbeit' : o ? 'Spielbar' : 'Gesperrt'}</span><div class="t"><b>${l.name}</b>${diff(l.diff)}<p>${s ? `<span class="st" style="color:#c77d00">${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}</span> · ${fmt(s.best)} Punkte · ${time(s.time)}` : !l.ready ? 'Diese Strecke wird noch gebaut.' : o ? 'Noch nicht geschafft' : 'Schaffe zuerst das Level davor.'}</p></div></button>`; }).join('')}</div></div></section>`,
-  { '[data-back]': worlds, '.tabs button': (b) => levels(WORLDS[+b.dataset.i]), '.level': (b) => { const l = ALL_LEVELS.find((q) => q.id === b.dataset.id); if (l.ready && unlocked(l)) choose(l, () => levels(w)); } });
+  show(`<section class="screen veil">${top('LEVEL SELECT', w.name)}<div class="scroll">${diffTabs()}<div class="tabs wtabs">${WORLDS.map((q, i) => `<button class="${q === w ? 'on' : ''}" data-i="${i}">${q.icon} ${shortW(q)}</button>`).join('')}</div>
+  <div class="levels">${ALL_LEVELS.filter((l) => l.world === w).map((l) => { const s = save.levels[l.id]?.diff?.[S.diff], o = unlocked(l), p = prevOf(l);
+    return `<button class="level ${o ? '' : 'off'}" data-id="${l.id}"><div class="pic" style="${pic(l.id, w)}"></div><i class="num" style="font-style:normal">${l.num}</i><span class="tag ${o ? 'on' : ''}">${o ? 'Spielbar' : 'Gesperrt'}</span><div class="t"><b>${l.name}</b>${diff(l.diff)}<p>${!o ? `Hol zuerst alle 3 Sterne in „${p.name}“ (${starsOf(p.id, S.diff)} von 3).` : `${starRow(s?.stars || 0)}${s?.best ? `<br>${fmt(s.best)} Punkte · ${time(s.time)}` : '<br>Noch nicht geschafft'}`}</p></div></button>`; }).join('')}</div></div></section>`,
+  { '[data-back]': worlds, '.dtabs button': (b) => { S.diff = b.dataset.diff; store(); levels(w); }, '.wtabs button': (b) => levels(WORLDS[+b.dataset.i]), '.level': (b) => { const l = ALL_LEVELS.find((q) => q.id === b.dataset.id); if (unlocked(l)) play(l); } });
 }
 function scores() {
   mode = 'sub'; const L = ALL_LEVELS.filter((l) => l.ready);
-  show(`<section class="screen veil">${top('HIGH SCORE')}<div class="scroll"><div class="box"><table class="tbl"><tr><th>Level</th><th>Sterne</th><th>Münzen</th><th>Bestzeit</th><th>Punkte</th></tr>${L.map((l) => { const s = save.levels[l.id]; return `<tr><td>${l.world.icon} ${l.num} · ${l.name}</td><td>${s ? `${s.stars}/3` : '–'}</td><td>${s ? `${s.coins}/${s.total}` : '–'}</td><td>${s ? time(s.time) : '–'}</td><td>${s ? fmt(s.best) : '–'}</td></tr>${DIFFS.map((d) => { const q = s?.diff?.[d.id]; return `<tr class="sub"><td>${hearts(d.lives)} ${d.name}</td><td></td><td></td><td>${q ? time(q.time) : '–'}</td><td>${q ? fmt(q.best) : '–'}</td></tr>`; }).join('')}`; }).join('')}</table>
+  show(`<section class="screen veil">${top('HIGH SCORE')}<div class="scroll"><div class="box"><table class="tbl"><tr><th>Level</th><th>Sterne</th><th>Münzen</th><th>Bestzeit</th><th>Punkte</th></tr>${L.map((l) => { const s = save.levels[l.id]; return `<tr><td>${l.world.icon} ${l.num} · ${l.name}</td><td>${s ? `${s.stars}/3` : '–'}</td><td>${s ? `${s.coins}/${s.total}` : '–'}</td><td>${s ? time(s.time) : '–'}</td><td>${s ? fmt(s.best) : '–'}</td></tr>${DIFFS.map((d) => { const q = s?.diff?.[d.id]; return `<tr class="sub"><td>${hearts(d.lives)} ${d.name}</td><td>${q ? starRow(q.stars || 0) : ''}</td><td></td><td>${q ? time(q.time) : '–'}</td><td>${q ? fmt(q.best) : '–'}</td></tr>`; }).join('')}`; }).join('')}</table>
   <div class="ach">${ACHIEVEMENTS.map((a) => `<div class="${save.achievements.includes(a.id) ? 'on' : ''}">${save.achievements.includes(a.id) ? '★' : '☆'} ${a.name}<small>${a.text}</small></div>`).join('')}</div></div></div></section>`, { '[data-back]': menu });
 }
 function settings(back) {
@@ -155,11 +161,11 @@ function gameOver({ kind, o }) {
 function complete() {
   mode = 'done'; hud.hidden = true; $('#pads').hidden = true; const s = stage.sim, total = s.coins.length, n = record(current.id, { score: s.score, time: s.time, stars: s.stars, coins: s.coinCount, total }, s.level.id);
   const got = [achieve('first') && 'first', !s.crashes && achieve('clean') && 'clean', s.coinCount >= total * .8 && achieve('allcoins') && 'allcoins', s.stars === 3 && achieve('stars') && 'stars'].filter(Boolean).map((i) => ACHIEVEMENTS.find((a) => a.id === i).name);
-  const nx = ALL_LEVELS[ALL_LEVELS.findIndex((l) => l.id === current.id) + 1], tag = '<span class="new">Rekord</span>';
+  const nx = ALL_LEVELS[ALL_LEVELS.findIndex((l) => l.id === current.id) + 1], open = nx && unlocked(nx, s.level.id), fresh = open && s.stars === 3, miss = 3 - s.stars, tag = '<span class="new">Rekord</span>';
   show(`<section class="screen center"><div class="box"><h2>Geschafft!</h2><p>${s.level.name} · ${hearts(s.lives, s.level.lives)}</p><div class="stars">${[0, 1, 2].map((i) => `<i class="${i < s.stars ? 'on' : ''}" style="animation-delay:${.25 + i * .3}s">★</i>`).join('')}</div>
    <table class="tbl"><tr><td>Münzen</td><td>${s.coinCount} von ${total}</td></tr><tr><td>Zeit${n.time ? tag : ''}</td><td>${time(s.time)}</td></tr>${s.bonuses.map(([a, b]) => `<tr><td>${a}</td><td>+${fmt(b)}</td></tr>`).join('')}<tr class="big"><td>Punkte${n.score ? tag : ''}</td><td>${fmt(s.score)}</td></tr></table>
-   ${got.length ? `<p>Neuer Erfolg: ${got.join(', ')}</p>` : ''}${nx && !nx.ready ? `<p>Level ${nx.num} „${nx.name}“ ist freigeschaltet, wird aber noch gebaut.</p>` : ''}${nx?.ready && nx.world !== current.world ? `<p>Neue Welt freigeschaltet: ${nx.world.name}!</p>` : ''}${!nx ? '<p>Du hast alle 15 Level geschafft. Pinguin-Champion!</p>' : ''}
-   <div class="row">${nx?.ready ? '<button class="btn go" data-n>Nächstes Level</button>' : ''}<button class="btn ${nx?.ready ? '' : 'go'}" data-r>Nochmal</button><button class="btn" data-m>Hauptmenü</button></div></div></section>`,
+   ${got.length ? `<p>Neuer Erfolg: ${got.join(', ')}</p>` : ''}${nx && !open ? `<p class="need">${miss === 1 ? 'Dir fehlt noch 1 Stern.' : `Dir fehlen noch ${miss} Sterne.`} Hol alle 3 in einer Fahrt, dann öffnet sich ${nx.world !== current.world ? `die Welt ${nx.world.name}` : `„${nx.name}“`} auf ${s.level.name}.</p>` : ''}${fresh ? `<p>${nx.world !== current.world ? `Neue Welt auf ${s.level.name}: ${nx.world.name}!` : `Freigeschaltet auf ${s.level.name}: „${nx.name}“`}</p>` : ''}${!nx && s.stars === 3 ? `<p>Letztes Level auf ${s.level.name} mit 3 Sternen geschafft. Pinguin-Champion!</p>` : ''}
+   <div class="row">${open ? '<button class="btn go" data-n>Nächstes Level</button>' : ''}<button class="btn ${open ? '' : 'go'}" data-r>Nochmal</button><button class="btn" data-m>Hauptmenü</button></div></div></section>`,
   { '[data-n]': () => play(nx), '[data-r]': restart, '[data-m]': toMenu });
   for (let i = 0; i < s.stars; i++) setTimeout(() => au.sfx('star', i), 350 + i * 300);
 }

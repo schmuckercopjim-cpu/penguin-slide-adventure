@@ -66,3 +66,4 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
 @media (max-height:520px){.dcard{padding:10px}.dcard .hearts{font-size:28px}.dcard b{font-size:20px;margin:2px}.dcard p{font-size:13px;min-height:0;margin:5px 0}}
 .bench{font-size:16px}.bench td,.bench th{padding:7px 6px}
 #fps{white-space:nowrap}
+.srow{color:#e09a00;font-size:20px;letter-spacing:2px}.srow i{font-style:normal;color:#c9d0da}.need{background:#ffe9a8;color:#5b3300;border-radius:14px;padding:10px 14px}.rule{color:#fff;font-size:18px;text-align:center;margin-top:14px;align-self:center}.dtabs .hearts{font-size:15px;letter-spacing:0}.tabs .on .hearts{text-shadow:none}

@@ -1,5 +1,5 @@
 // Zentrale Konfiguration. Bei jeder Änderung am Spiel VERSION erhöhen (gleich wie in sw.js).
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 export const PHYS = {
   step: 1 / 120,        // fester Rechenschritt: bei 36 m/s nur 0,3 m Weg – nichts wird übersprungen

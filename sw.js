@@ -1,7 +1,7 @@
 // Service Worker: speichert das ganze Spiel, damit es offline läuft. Updates warten, bis im Menü
 // „Neue Version installieren“ getippt wird – nie mitten in einer Fahrt.
 // WICHTIG bei jeder Änderung: VERSION erhöhen (gleich wie in js/config.js) und neue Dateien in FILES eintragen.
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const CACHE = 'penguin-slide-' + VERSION;
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css',
   ...['main', 'config', 'util', 'storage', 'audio', 'levels/index', 'levels/safari1', 'levels/compose', 'levels/more', 'world/track', 'world/env', 'world/themes', 'world/city', 'models/sdf', 'models/penguin', 'models/animals', 'models/props', 'models/props2',

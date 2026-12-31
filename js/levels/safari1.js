@@ -59,7 +59,7 @@ export default {
     { s: 1536, n: 7, x: 2.6 }, { s: 1578, n: 7, x: -2.4 }, { s: 1626, n: 6, x: 0, arc: 1.7 }, { s: 1650, n: 9, x: 0 },
   ],
   items: [
-    { t: 'star', s: 328, x: 0, h: 4 }, { t: 'star', s: 1019, x: -6.6, h: 1 }, { t: 'star', s: 1486, x: 0, h: 4.8 },
+    { t: 'star', s: 328, x: 0, h: 4 }, { t: 'star', s: 1018, x: -5.2, h: 1 }, { t: 'star', s: 1486, x: 0, h: 4.8 },
     { t: 'diamond', s: 231, x: 0, h: 1 }, { t: 'diamond', s: 822, x: -3.4, h: .9, elephant: 0 }, { t: 'diamond', s: 1175, x: 4.5, h: 1 }, { t: 'diamond', s: 1603, x: 3.6, h: .7 },
     { t: 'magnet', s: 640, x: 0, h: 1 }, { t: 'shield', s: 800, x: 3.4, h: 1 }, { t: 'double', s: 1112, x: 0, h: 1 },
     { t: 'chest', s: 1290, x: 6.6, h: 0 },

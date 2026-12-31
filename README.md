@@ -2,7 +2,7 @@
 
 Ein eigenes, werbefreies 3D-Rodelspiel für das iPad – ohne Tracking, ohne In-App-Käufe, ohne Registrierung, offline spielbar.
 
-**Stand: Version 0.4.0 – alle 5 Welten mit 15 Leveln sind spielbar.**
+**Stand: Version 0.5.0 – alle 5 Welten mit 15 Leveln sind spielbar.**
 
 | Welt | Level | Besonderheiten |
 |---|---|---|
@@ -12,7 +12,7 @@ Ein eigenes, werbefreies 3D-Rodelspiel für das iPad – ohne Tracking, ohne In-
 | Volcano | Aschefeld · Tempel der Glut · Ausbruch | Lavaflüsse, Feuersäulen, wandernde Säulen, bewegliche Plattformen, fallende Brocken |
 | Underground | Tropfsteinhöhle · Rohrlabyrinth · Schatzkammer | Höhlen, Rohre mit drehenden Rädern, Strudel, Wasserfälle, Schatzkammer |
 
-Das nächste Level wird frei, sobald das vorherige geschafft ist.
+**Freischaltung:** Das nächste Level (und die nächste Welt) öffnet sich erst, wenn im Level davor alle 3 Sterne in einer Fahrt geholt sind. Das zählt für jede Schwierigkeitsstufe getrennt: Sterne auf Leicht öffnen nichts auf Schwer.
 
 ## Als App installieren (iPad)
 Voraussetzung: Das Projekt ist über GitHub Pages veröffentlicht (siehe unten).

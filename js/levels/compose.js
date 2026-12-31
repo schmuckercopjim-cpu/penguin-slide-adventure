@@ -54,6 +54,12 @@ export function compose(o, build) {
   };
   build(b);
   for (const it of D.items) for (let k = 0; k < 6 && D.obstacles.some((q) => Math.abs(q.s - it.s) < 3); k++) it.s = R3(it.s + 2.5);   // Extras nie in ein Hindernis legen
+  // Sterne sind Pflicht für die Freischaltung: an die freieste Stelle in der Nähe rücken, damit man sie sicher holen kann
+  const inTube = (q) => D.tunnels.findIndex((t) => q > t.from + 6 && q < t.to - 6), inGap = (q) => D.gaps.some((g) => q > g.from - 14 && q < g.to + 14) || D.ramps.some((r) => q > r.s - 3 && q < r.s + r.len + 62);   // auch nicht dort, wo man noch fliegt
+  for (const it of D.items) if (it.t === 'star' && it.h < 2) {
+    if (Math.abs(it.x) > 5) it.x = Math.sign(it.x) * 5;
+    let best = null; for (let e = 0; e <= 56; e += 2) for (const q of [it.s - e, it.s + e]) { if (inTube(q) !== inTube(it.s) || inGap(q)) continue; const m = Math.min(13, ...D.obstacles.map((k) => Math.abs(k.s - q))) - e * .12; if (!best || m > best.m + .5) best = { m, q }; } if (best) it.s = R3(best.q);
+  }
   D.finish = Math.round(s + 20); D.length = D.finish + 80;
   // Kurven und Gefälle: [Länge, Grad, Gefälle] – wird wiederholt, bis die Strecke voll ist
   let k = 0, i = 0; D.keys.push([0, 0, .1]); k = 40;

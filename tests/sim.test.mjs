@@ -16,7 +16,7 @@ for (const id of Object.keys(LEVELS)) {
     const log = []; const sim = run(make(id, log, { ...lv, lives: 1 }), drive);
     const die = log.find((l) => l[0] === 'die');
     console.log(id, lv.name, sim.state, 's=' + sim.s.toFixed(0), 'Zeit', sim.time.toFixed(1), 'Münzen', sim.coinCount + '/' + sim.coins.length, 'Sterne', sim.stars, 'Punkte', sim.score, die ? JSON.stringify([die[1].kind, die[1].o?.t, die[1].o?.s0]) : '');
-    assert.equal(sim.state, 'finish');
+    assert.equal(sim.state, 'finish'); assert.equal(sim.items.filter((q) => q.t === 'star').length, 3); assert.equal(sim.stars, 3, 'alle 3 Sterne in einer Fahrt erreichbar');
   });
   for (const c of LEVELS[id].checkpoints) test(`${id}: Weiterfahrt ab Checkpoint ${c}`, () => {
     const log = []; const sim = make(id, log); sim.checkpoint = c; sim.resume(); run(sim, drive);
